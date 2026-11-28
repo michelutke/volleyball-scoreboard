@@ -99,3 +99,8 @@ export async function getTeams(orgId: string): Promise<SVTeam[]> {
 export async function getUpcomingGames(orgId: string): Promise<SVGame[]> {
 	return apiFetch<SVGame[]>('/indoor/upcomingGames', orgId);
 }
+
+/** All games of the club's season, including cup games. */
+export async function getGames(orgId: string): Promise<SVGame[]> {
+	return apiFetch<SVGame[]>('/indoor/games?includeCup=1', orgId);
+}
