@@ -35,8 +35,11 @@ export async function syncTeams(orgId: string): Promise<number> {
 	return synced;
 }
 
+/** How far ahead matches are imported. */
+export const SYNC_AHEAD_MS = 8 * 7 * 24 * 60 * 60 * 1000;
+
 /**
- * Sync the season's matches for a team from Swiss Volley API into local DB. Games without a play
+ * Sync the coming weeks' matches for a team from Swiss Volley API into local DB. Games without a play
  * date or older than UPCOMING_LOOKBACK_MS are skipped so past games are never stored as upcoming.
  */
 export async function syncMatches(
@@ -45,9 +48,9 @@ export async function syncMatches(
 	orgId: string,
 	now: Date = new Date()
 ): Promise<number> {
-	const games = await getGames(orgId);
-	const numericSvTeamId = parseInt(svTeamId);
 	const cutoff = now.getTime() - UPCOMING_LOOKBACK_MS;
+	const games = await getGames(orgId, new Date(cutoff), new Date(now.getTime() + SYNC_AHEAD_MS));
+	const numericSvTeamId = parseInt(svTeamId);
 	const svGames = games.filter(
 		(g) =>
 			(g.teams.home.teamId === numericSvTeamId || g.teams.away.teamId === numericSvTeamId) &&

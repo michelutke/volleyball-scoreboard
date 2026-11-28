@@ -100,7 +100,14 @@ export async function getUpcomingGames(orgId: string): Promise<SVGame[]> {
 	return apiFetch<SVGame[]>('/indoor/upcomingGames', orgId);
 }
 
-/** All games of the club's season, including cup games. */
-export async function getGames(orgId: string): Promise<SVGame[]> {
-	return apiFetch<SVGame[]>('/indoor/games?includeCup=1', orgId);
+/**
+ * Games of the club between two dates, including cup games. Both dates are always sent: without
+ * dateEnd the API stops at the current date and returns no future games.
+ */
+export async function getGames(orgId: string, dateStart: Date, dateEnd: Date): Promise<SVGame[]> {
+	const day = (date: Date): string => date.toISOString().slice(0, 10);
+	return apiFetch<SVGame[]>(
+		`/indoor/games?includeCup=1&dateStart=${day(dateStart)}&dateEnd=${day(dateEnd)}`,
+		orgId
+	);
 }

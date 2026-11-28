@@ -69,6 +69,16 @@ describe('syncMatches', () => {
 		updateSetMock.mockReturnValue({ where: vi.fn() });
 	});
 
+	it('asks Swiss Volley for the lookback until eight weeks ahead', async () => {
+		getGamesMock.mockResolvedValue([]);
+		await syncMatches(1, '10', 'org-1', NOW);
+		expect(getGamesMock).toHaveBeenCalledWith(
+			'org-1',
+			new Date(NOW.getTime() - 12 * 60 * 60 * 1000),
+			new Date(NOW.getTime() + 56 * DAY_MS)
+		);
+	});
+
 	it('does not import games older than the lookback', async () => {
 		getGamesMock.mockResolvedValue([
 			game(1, new Date(NOW.getTime() - 3 * DAY_MS).toISOString()),
