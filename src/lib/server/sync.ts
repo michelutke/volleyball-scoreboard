@@ -1,6 +1,8 @@
 import { db } from '$lib/server/db/index.js';
-import { matches, teams } from '$lib/server/db/schema.js';
-import { getTeams, getUpcomingGames } from '$lib/server/swiss-volley.js';
+import { matches, settings, teams } from '$lib/server/db/schema.js';
+import { getTeams, getGames } from '$lib/server/swiss-volley.js';
+import { UPCOMING_LOOKBACK_MS } from '$lib/server/match-service.js';
+import { shouldSync } from '$lib/server/sync-throttle.js';
 import { getDefaultTemplate, templateToMatchColors } from '$lib/server/design-template.js';
 import { eq, and } from 'drizzle-orm';
 
@@ -33,16 +35,27 @@ export async function syncTeams(orgId: string): Promise<number> {
 	return synced;
 }
 
-/** Sync matches for a team from Swiss Volley API into local DB. */
+/** How far ahead matches are imported. */
+export const SYNC_AHEAD_MS = 8 * 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sync the coming weeks' matches for a team from Swiss Volley API into local DB. Games without a play
+ * date or older than UPCOMING_LOOKBACK_MS are skipped so past games are never stored as upcoming.
+ */
 export async function syncMatches(
 	teamId: number,
 	svTeamId: string,
-	orgId: string
+	orgId: string,
+	now: Date = new Date()
 ): Promise<number> {
-	const games = await getUpcomingGames(orgId);
+	const cutoff = now.getTime() - UPCOMING_LOOKBACK_MS;
+	const games = await getGames(orgId, new Date(cutoff), new Date(now.getTime() + SYNC_AHEAD_MS));
 	const numericSvTeamId = parseInt(svTeamId);
 	const svGames = games.filter(
-		(g) => g.teams.home.teamId === numericSvTeamId || g.teams.away.teamId === numericSvTeamId
+		(g) =>
+			(g.teams.home.teamId === numericSvTeamId || g.teams.away.teamId === numericSvTeamId) &&
+			g.playDateUtc &&
+			new Date(g.playDateUtc).getTime() >= cutoff
 	);
 
 	const defaultTemplate = await getDefaultTemplate(orgId);
@@ -94,4 +107,34 @@ export async function syncMatches(
 	}
 
 	return synced;
+}
+
+async function getSyncTargets(orgId: string): Promise<(typeof teams.$inferSelect)[]> {
+	const [orgTeams, pinnedRow] = await Promise.all([
+		db.select().from(teams).where(eq(teams.orgId, orgId)),
+		db.query.settings.findFirst({
+			where: and(eq(settings.orgId, orgId), eq(settings.key, 'pinnedTeams'))
+		})
+	]);
+	const pinnedIds: number[] = pinnedRow ? JSON.parse(pinnedRow.value) : [];
+	const pinnedTeams = orgTeams.filter((t) => pinnedIds.includes(t.id));
+	const candidates = pinnedTeams.length > 0 ? pinnedTeams : orgTeams;
+	return candidates.filter((t) => t.swissVolleyTeamId);
+}
+
+/**
+ * Sync matches of the org's pinned teams (all teams when none is pinned), throttled per team like
+ * the team page. A failing team is logged and does not stop the others.
+ */
+export async function syncPinnedTeamMatches(orgId: string): Promise<void> {
+	const targets = await getSyncTargets(orgId);
+	for (const team of targets) {
+		if (!shouldSync(`matches:${orgId}:${team.id}`)) continue;
+		try {
+			await syncMatches(team.id, team.swissVolleyTeamId!, orgId);
+		} catch (e) {
+			const message = e instanceof Error ? e.message : String(e);
+			console.error(`[sync] match sync failed orgId=${orgId} teamId=${team.id}: ${message}`);
+		}
+	}
 }
