@@ -27,6 +27,7 @@ POST bodies are empty, except the thumbnail override (see Thumbnail). Do not sen
 | `GET /api/mobile/thumbnail?title=...&scheduledAt=...` | `image/jpeg`, 1280 x 720 | 400, 401, 402 |
 | `POST /api/mobile/thumbnail?title=...&scheduledAt=...` | `image/jpeg`, 1280 x 720 | 400, 401, 402, 413 |
 
+- `GET /api/mobile/matches` first imports the upcoming matches from Swiss Volley, so the app never depends on someone opening the web app. See [Match import](#match-import).
 - 404 `{ "error": "Match not found" }`: missing match, malformed id, or a match of another org.
 - 409 `{ "error": "Match is finished" }`: start, share or renew on a finished match.
 
@@ -115,3 +116,16 @@ Web side (session auth, org scoped): `PUT`, `GET` and `DELETE /api/settings/imag
 
 - The web control page ignores the 409 from "Freigabe-Link erstellen" on a finished match, so the button does nothing there.
 - The manual curl checklist from the implementation plan (`docs/superpowers/plans/2026-10-14-mobile-match-api.md`, Task 8) has not been run yet.
+
+## Match import
+
+`GET /api/mobile/matches` calls `syncPinnedTeamMatches` (`src/lib/server/sync.ts`) before it reads the list.
+
+- Teams: the org's pinned teams (setting `pinnedTeams`). When no team is pinned, all teams with a Swiss Volley id.
+- Source: `GET https://api.volleyball.ch/indoor/games?includeCup=1&dateStart=...&dateEnd=...`. Both dates are always sent, because without `dateEnd` the API stops at the current date and returns no future games. (`/indoor/upcomingGames` only reaches until next Sunday.)
+- Range: 12 hours back (`UPCOMING_LOOKBACK_MS`) until 8 weeks ahead (`SYNC_AHEAD_MS`). Games without a play date and games in the past are skipped, so a past game is never stored as upcoming.
+- Throttle: once per team every 5 minutes (`sync-throttle.ts`, same key as the team page).
+- Time limit: the endpoint waits at most 5 seconds (`SYNC_TIMEOUT_MS`), then answers with what the database has. The import finishes in the background.
+- Failures (no API key, Swiss Volley down) are logged as `[sync] match sync failed orgId=... teamId=...` and never fail the endpoint.
+
+The team page and the manual sync button in the web app use the same import.
