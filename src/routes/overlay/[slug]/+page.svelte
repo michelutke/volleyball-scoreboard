@@ -125,12 +125,16 @@
 {/if}
 
 {#if data.matchId}
-	<LineupOverlayHost
-		controller={lineupOverlay}
-		bugEl={overlayEl}
-		layoutId={data.scoreboardLayout}
-		customCode={!!(data.customCode && data.templateId)}
-	/>
+	<!-- A lineup error must never take the scoreboard down with it. -->
+	<svelte:boundary onerror={(error) => console.error('[lineup] overlay host failed to render:', error)}>
+		<LineupOverlayHost
+			controller={lineupOverlay}
+			bugEl={overlayEl}
+			layoutId={data.scoreboardLayout}
+			customCode={!!(data.customCode && data.templateId)}
+		/>
+		{#snippet failed()}{/snippet}
+	</svelte:boundary>
 {/if}
 
 <style>

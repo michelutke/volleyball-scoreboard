@@ -9,8 +9,10 @@ import { getBillingStatus } from '$lib/server/billing';
 import { isRateLimited } from '$lib/server/rate-limit.js';
 import { clearAuthCookies, sessionRejection } from '$lib/server/auth-session';
 import { isDevGalleryPath, isPublicPath } from '$lib/server/public-paths.js';
+import { ensureLineupSchema } from '$lib/server/lineup-schema.js';
 
 export async function init() {
+	await ensureLineupSchema();
 	await bootstrapKcOrgId();
 	await ensureOrganizationMapper();
 	await ensureDirectAccessGrants();

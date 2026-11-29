@@ -24,16 +24,13 @@ One row per match, set and team, deleted together with the match. A missing row 
 
 ## Run on Coolify
 
-Deploy order matters. If the code ships before the SQL, every query on `matches` fails (the new column is part of every select), and that includes scoring and the overlays.
+Nothing to do by hand. Two things apply this schema, each on its own enough:
 
-The Docker image starts with `node migrate.mjs && node build` (see `Dockerfile`). `migrate.mjs` applies every journal entry newer than the latest one recorded in the database, so on a normal redeploy `0010` runs before the app starts, and the start is aborted if it fails. This only works while the database journal matches `drizzle/meta/_journal.json`. A database whose earlier migrations were applied by hand, or one created with `drizzle-kit push`, can make `migrate.mjs` replay old migrations and fail, so run the SQL by hand first to be safe:
+1. The Docker image starts with `node migrate.mjs && node build` (see `Dockerfile`), which applies `0010` when the database journal is in step with `drizzle/meta/_journal.json`.
+2. The app runs the same statements at startup (`ensureLineupSchema` in `src/lib/server/lineup-schema.ts`, called from `init` in `src/hooks.server.ts`) before it serves the first request. They use `IF NOT EXISTS`, so repeating them is harmless.
+
+The second one exists because every query on `matches` selects the new column: without it, scoring and the overlays would fail. To apply it by hand anyway:
 
 ```sh
 psql "$DATABASE_URL" -f drizzle/0010_lineups.sql
 ```
-
-The SQL uses `IF NOT EXISTS` and a guarded foreign key, so it is idempotent and safe to re-run, also after `migrate.mjs` ran it. Local `npm run dev` never migrates.
-
-## Status
-
-Not applied on prod. Proof of concept only.

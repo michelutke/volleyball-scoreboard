@@ -15,6 +15,12 @@ describe('overlay pages lineup sync', () => {
 	});
 
 	it('renders the lineup host on the permalink overlay only while a match is set', () => {
-		expect(permalinkPage).toMatch(/\{#if data\.matchId\}\s*<LineupOverlayHost[\s\S]*?\/>\s*\{\/if\}/);
+		expect(permalinkPage).toMatch(/\{#if data\.matchId\}[\s\S]*?<LineupOverlayHost[\s\S]*?\/>[\s\S]*?<\/svelte:boundary>\s*\{\/if\}/);
+	});
+
+	it('keeps the lineup host inside an error boundary on both overlay pages', () => {
+		for (const markup of [permalinkPage, matchPage]) {
+			expect(markup).toMatch(/<svelte:boundary onerror=\{[^\n]*\}>\s*<LineupOverlayHost[\s\S]*?\/>\s*\{#snippet failed\(\)\}\{\/snippet\}\s*<\/svelte:boundary>/);
+		}
 	});
 });
