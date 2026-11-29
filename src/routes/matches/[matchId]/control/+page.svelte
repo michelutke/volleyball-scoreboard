@@ -464,7 +464,11 @@
 						{/if}
 					</div>
 				</div>
-				<LineupCard match={data.preMatch} api={lineupApi} />
+				<!-- A lineup error must never take the scoring controls down with it. -->
+				<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+					<LineupCard match={data.preMatch} api={lineupApi} />
+					{#snippet failed()}{/snippet}
+				</svelte:boundary>
 			</div>
 		{:else}
 			<div class="start-screen">
@@ -595,7 +599,11 @@
 				</div>
 			</div>
 
-			<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+			<!-- A lineup error must never take the scoring controls down with it. -->
+			<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+				<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+				{#snippet failed()}{/snippet}
+			</svelte:boundary>
 
 			<!-- Spielverlauf Card -->
 			{#if setTimelines.length > 0}

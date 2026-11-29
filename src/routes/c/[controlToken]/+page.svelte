@@ -245,7 +245,11 @@
 			<main class="tool">
 				<p class="k-mono kicker">{data.preMatch.homeTeamName} VS {data.preMatch.guestTeamName}, KEIN KONTO NÖTIG</p>
 				<p class="text-mute">Das Spiel hat noch nicht begonnen.</p>
-				<LineupCard match={data.preMatch} api={lineupApi} />
+				<!-- A lineup error must never take the scoring controls down with it. -->
+				<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+					<LineupCard match={data.preMatch} api={lineupApi} />
+					{#snippet failed()}{/snippet}
+				</svelte:boundary>
 			</main>
 		{:else}
 			<div class="start-screen">
@@ -311,7 +315,11 @@
 				</div>
 			{/if}
 
-			<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+			<!-- A lineup error must never take the scoring controls down with it. -->
+			<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+				<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+				{#snippet failed()}{/snippet}
+			</svelte:boundary>
 
 			{#if setTimelines.some((t) => t.events.length > 0)}
 				<section class="history">

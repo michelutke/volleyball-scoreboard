@@ -259,6 +259,13 @@ describe('getActiveShow', () => {
 		expect(await getActiveShowPayload(matchRow(), NOW)).toBeNull();
 		expect(lineupsFindMany).not.toHaveBeenCalled();
 	});
+
+	it('gives no payload instead of throwing when the lineups cannot be read', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		lineupsFindMany.mockRejectedValueOnce(new Error('relation "lineups" does not exist'));
+		expect(await getActiveShowPayload(matchRow({ lineupShow: stored }), NOW)).toBeNull();
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining('[lineup] show payload failed'), expect.any(Error));
+	});
 });
 
 describe('hideLineup', () => {

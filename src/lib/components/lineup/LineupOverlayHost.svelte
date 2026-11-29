@@ -4,7 +4,7 @@
 	import { frameFor, resolveBug, type Rect } from './overlay-geometry.js';
 	import { LINEUP_OVERLAY_VARIANTS } from './overlay/index.js';
 	import { getLayout } from '$lib/components/scoreboards/index.js';
-	import { logVariantError, pickVariant } from './registry.js';
+	import { logVariantError, pickVariant, SHIPPED_OVERLAY_VARIANT } from './registry.js';
 	import type { LineupOverlayController } from './overlay-controller.svelte.js';
 
 	let {
@@ -21,7 +21,7 @@
 
 	const frame = $derived(frameFor(viewport.width, viewport.height));
 	const bug = $derived(resolveBug(measured, viewport, page.url.searchParams, customCode));
-	const variant = $derived(pickVariant(LINEUP_OVERLAY_VARIANTS, page.url.searchParams.get('lineupOverlay'), dev));
+	const variant = $derived(pickVariant(LINEUP_OVERLAY_VARIANTS, page.url.searchParams.get('lineupOverlay'), dev, SHIPPED_OVERLAY_VARIANT));
 	const Variant = $derived(variant.component);
 	const activeLayoutId = $derived(getLayout(layoutId).id);
 	const noAnimation = $derived(dev && page.url.searchParams.get('noanim') === '1');

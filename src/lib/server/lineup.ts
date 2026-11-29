@@ -114,9 +114,15 @@ function buildShowPayload(match: MatchRow, show: LineupShowState, rows: Lineup[]
 
 /** Payload for the overlay of the shown lineup, or null when nothing is shown. */
 export async function getActiveShowPayload(match: MatchRow, now: Date = new Date()): Promise<LineupShowPayload | null> {
-	const show = getActiveShow(match, now);
-	if (!show) return null;
-	return buildShowPayload(match, show, await getLineups(match.id));
+	try {
+		const show = getActiveShow(match, now);
+		if (!show) return null;
+		return buildShowPayload(match, show, await getLineups(match.id));
+	} catch (error) {
+		// The score stream and the overlay call this. A lineup problem must never stop them.
+		console.error(`[lineup] show payload failed matchId=${match.id}:`, error);
+		return null;
+	}
 }
 
 async function emitShowIfShown(match: MatchRow, setNumber: number, team: Team): Promise<void> {

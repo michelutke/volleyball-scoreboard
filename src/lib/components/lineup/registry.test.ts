@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { logVariantError, pickVariant } from './registry.js';
+import { logVariantError, pickVariant, SHIPPED_INPUT_VARIANT, SHIPPED_OVERLAY_VARIANT } from './registry.js';
 import { vi } from 'vitest';
 import { LINEUP_INPUT_VARIANTS } from './input/index.js';
 import { LINEUP_CARRY_VARIANTS } from './carry/index.js';
@@ -69,6 +69,21 @@ describe('pickVariant', () => {
 	it('falls back to the default for an unknown id or no parameter', () => {
 		expect(pickVariant(list, 'zz', true).id).toBe('default');
 		expect(pickVariant(list, null, true).id).toBe('default');
+	});
+
+	it('prefers the given variant over the default, also outside dev', () => {
+		expect(pickVariant(list, null, false, 'b2').id).toBe('b2');
+		expect(pickVariant(list, 'a1', false, 'b2').id).toBe('b2');
+		expect(pickVariant(list, 'a1', true, 'b2').id).toBe('a1');
+	});
+
+	it('falls back to the default when the preferred variant is missing', () => {
+		expect(pickVariant(list, null, false, 'zz').id).toBe('default');
+	});
+
+	it('ships variants that exist', () => {
+		expect(LINEUP_INPUT_VARIANTS.some((v) => v.id === SHIPPED_INPUT_VARIANT)).toBe(true);
+		expect(LINEUP_OVERLAY_VARIANTS.some((v) => v.id === SHIPPED_OVERLAY_VARIANT)).toBe(true);
 	});
 
 	it('uses the first entry when there is no default', () => {

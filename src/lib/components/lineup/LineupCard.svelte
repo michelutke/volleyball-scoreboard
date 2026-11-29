@@ -12,7 +12,7 @@
 	import { LINEUP_CARRY_VARIANTS } from './carry/index.js';
 	import { LINEUP_INPUT_VARIANTS } from './input/index.js';
 	import LineupVariantSwitcher from './LineupVariantSwitcher.svelte';
-	import { logVariantError, pickVariant } from './registry.js';
+	import { logVariantError, pickVariant, SHIPPED_INPUT_VARIANT } from './registry.js';
 
 	let { match, api }: { match: LineupMatchInfo; api: LineupApi } = $props();
 
@@ -62,7 +62,7 @@
 
 	const requestedInput = $derived(page.url.searchParams.get('lineupInput'));
 	const requestedCarry = $derived(page.url.searchParams.get('lineupCarry'));
-	const inputHasPositions = $derived(pickVariant(LINEUP_INPUT_VARIANTS, requestedInput, dev).hasPositions);
+	const inputHasPositions = $derived(pickVariant(LINEUP_INPUT_VARIANTS, requestedInput, dev, SHIPPED_INPUT_VARIANT).hasPositions);
 	const carryVariant = $derived(pickVariant(LINEUP_CARRY_VARIANTS, requestedCarry, dev));
 	const Carry = $derived(carryVariant.component);
 

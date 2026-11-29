@@ -2,12 +2,12 @@
 	import { dev } from '$app/environment';
 	import { page } from '$app/state';
 	import { LINEUP_INPUT_VARIANTS } from './input/index.js';
-	import { logVariantError, pickVariant } from './registry.js';
+	import { logVariantError, pickVariant, SHIPPED_INPUT_VARIANT } from './registry.js';
 	import type { LineupInputProps } from './types.js';
 
 	let props: LineupInputProps = $props();
 
-	const variant = $derived(pickVariant(LINEUP_INPUT_VARIANTS, page.url.searchParams.get('lineupInput'), dev));
+	const variant = $derived(pickVariant(LINEUP_INPUT_VARIANTS, page.url.searchParams.get('lineupInput'), dev, SHIPPED_INPUT_VARIANT));
 	const Input = $derived(variant.component);
 
 	// Variants are not rendered on the server: a boundary cannot catch an error there.
