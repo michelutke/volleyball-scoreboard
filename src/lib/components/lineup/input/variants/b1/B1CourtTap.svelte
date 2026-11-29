@@ -10,12 +10,16 @@
 		keypadOnly,
 		liberoCellView,
 		liberoNames,
+		needsNumber,
+		nextEmptyStarter,
 		placeSlot,
 		playerChipText,
 		pressKey,
 		sheetTitle,
+		slotAt,
 		slotFromNumber,
 		slotFromPlayer,
+		slotWithNumber,
 		starterCellView,
 		targetAfterPick,
 		toCourtDraft,
@@ -38,6 +42,8 @@
 	let target = $state<Target | null>(null);
 	let padOpen = $state(false);
 	let entry = $state('');
+	// Set after a player without number was picked into an empty cell: the next step is her number.
+	let advanceAfterNumber = $state(false);
 	let touched = $state(false);
 	let error = $state<string | null>(null);
 
@@ -50,6 +56,7 @@
 			target = null;
 			padOpen = false;
 			entry = '';
+			advanceAfterNumber = false;
 			touched = false;
 			error = null;
 		});
@@ -67,11 +74,14 @@
 		target === null ? null : target.kind === 'starter' ? shown.starters[target.index] : shown.liberos[target.index]
 	);
 	const targetFilled = $derived(targetSlot !== null && (targetSlot.number !== null || targetSlot.name !== null));
+	const numbering = $derived(showPad && needsNumber(targetSlot));
 
 	function tapCell(tapped: Target) {
 		target = toggleTarget(target, tapped);
-		padOpen = false;
+		// A named player without a number: the keypad comes first, the roster is one tap away.
+		padOpen = target !== null && needsNumber(slotAt(draft, target));
 		entry = '';
+		advanceAfterNumber = false;
 	}
 
 	function place(slot: ReturnType<typeof slotFromPlayer>) {
@@ -82,11 +92,30 @@
 		target = following;
 		padOpen = false;
 		entry = '';
+		advanceAfterNumber = false;
 		touched = true;
 	}
 
+	/** A player without a roster number stays selected and the keypad opens for her number. */
 	function pickPlayer(player: RosterPlayer) {
-		place(slotFromPlayer(player));
+		if (target === null) return;
+		if (player.number !== null) {
+			place(slotFromPlayer(player));
+			return;
+		}
+		advanceAfterNumber = target.kind === 'starter' && !targetFilled;
+		draft = placeSlot(draft, target, slotFromPlayer(player));
+		padOpen = true;
+		entry = '';
+		touched = true;
+	}
+
+	/** Leaves the cell after the number step: on to the next empty cell, or the sheet closes. */
+	function leaveNumberStep(next: CourtDraft, from: Target) {
+		target = advanceAfterNumber ? nextEmptyStarter(next, from.index) : null;
+		padOpen = false;
+		entry = '';
+		advanceAfterNumber = false;
 	}
 
 	function pressPad(key: string) {
@@ -95,7 +124,15 @@
 			return;
 		}
 		const number = entryNumber(entry);
-		if (number !== null && !duplicate) place(slotFromNumber(number, roster.players));
+		if (number === null || duplicate || target === null) return;
+		if (!needsNumber(slotAt(draft, target)) && !targetFilled) {
+			place(slotFromNumber(number, roster.players));
+			return;
+		}
+		const next = placeSlot(draft, target, slotWithNumber(slotAt(draft, target), number, roster.players));
+		draft = next;
+		touched = true;
+		leaveNumberStep(next, target);
 	}
 
 	function clearTarget() {
@@ -185,7 +222,7 @@
 			<p class="sheet-hint">Feld antippen, dann Spielerin wählen.</p>
 		{:else}
 			<div class="sheet-head">
-				<p class="sheet-title">{sheetTitle(target)}</p>
+				<p class="sheet-title">{sheetTitle(target, numbering ? targetSlot : null)}</p>
 				<button type="button" class="small" onclick={() => (target = null)}>Schliessen</button>
 			</div>
 
@@ -222,6 +259,10 @@
 			{/if}
 
 			<div class="sheet-actions">
+				{#if numbering && target}
+					{@const from = target}
+					<button type="button" class="small" onclick={() => leaveNumberStep(draft, from)}>Ohne Nummer weiter</button>
+				{/if}
 				{#if roster.players.length > 0 && !keypadOnly(draft, roster.players)}
 					<button type="button" class="small" onclick={() => (padOpen = !padOpen)}>
 						{padOpen ? 'Kader zeigen' : 'Nummer tippen'}
