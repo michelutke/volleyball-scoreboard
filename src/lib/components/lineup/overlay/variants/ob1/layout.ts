@@ -16,6 +16,8 @@ export interface Space {
 	height: number;
 }
 
+/** Width of the panel that shows one team: 10 px jersey stripe and three cells of 300 px. */
+export const SINGLE_TEAM_WIDTH = 916;
 const HALF_WIDTH_LANDSCAPE = 792;
 const NET_WIDTH_LANDSCAPE = 32;
 const LIST_WIDTH_PER_TEAM = 520;
@@ -32,8 +34,6 @@ const LIBERO_CELL_MARGIN = 12;
 const PORTRAIT_GRID_PADDING = 14;
 const GRID_GAP = 4;
 const CELL_INSET = 34;
-const MAX_CENTRE_END = 0.4;
-const MIN_READABLE_SCALE = 22 / 28;
 const NAME_SIZE_MIN = 22;
 const LIST_NAME_SIZES = [
 	{ maxLength: 13, size: 28 },
@@ -158,24 +158,34 @@ export function panelWidth(mode: PanelMode, orientation: Orientation, teamCount:
 }
 
 /**
- * Room for the panel below the bug and inside the safe area: 5 percent landscape, bottom 480 px portrait.
- * In landscape the panel ends at 40 percent of the frame width, so the centre of the court stays free,
- * as long as that keeps the smallest name at 22 px. Otherwise the panel keeps its readable size and covers
- * more of the middle, which only suits a pause.
+ * Room for the centred panel: inside the safe area (5 percent landscape, bottom 480 px portrait)
+ * and below the bug, so the score stays readable while a lineup is shown.
  */
-export function availableSpace(
+export function centredSpace(orientation: Orientation, frame: Space, bug: { y: number; height: number }, gap: number): Space {
+	const side = orientation === 'landscape' ? frame.width * SAFE_LANDSCAPE.x : MIN_SIDE_MARGIN;
+	return { width: frame.width - 2 * side, height: safeBottom(orientation, frame) - (bug.y + bug.height + gap) };
+}
+
+function safeBottom(orientation: Orientation, frame: Space): number {
+	return orientation === 'landscape' ? frame.height * (1 - SAFE_LANDSCAPE.y) : frame.height - SAFE_PORTRAIT_BOTTOM;
+}
+
+/**
+ * Top left corner of the scaled panel. Horizontally centred. Vertically in the middle of the frame
+ * (landscape) or of the free region (portrait), but never over the bug and never below the safe area.
+ */
+export function centredPosition(
 	orientation: Orientation,
 	frame: Space,
-	bug: { x: number; y: number; height: number },
+	bug: { y: number; height: number },
 	gap: number,
-	naturalWidth: number = 0
-): Space {
-	const right = orientation === 'landscape' ? frame.width * (1 - SAFE_LANDSCAPE.x) : frame.width - MIN_SIDE_MARGIN;
-	const bottom = orientation === 'landscape' ? frame.height * (1 - SAFE_LANDSCAPE.y) : frame.height - SAFE_PORTRAIT_BOTTOM;
-	const centreClear = frame.width * MAX_CENTRE_END - bug.x;
-	const keepsCentreFree = orientation === 'landscape' && naturalWidth > 0 && centreClear / naturalWidth >= MIN_READABLE_SCALE;
-	const width = keepsCentreFree ? Math.min(right - bug.x, centreClear) : right - bug.x;
-	return { width, height: bottom - (bug.y + bug.height + gap) };
+	size: Space
+): { left: number; top: number } {
+	const minTop = bug.y + bug.height + gap;
+	const bottom = safeBottom(orientation, frame);
+	const centre = orientation === 'landscape' ? frame.height / 2 : (minTop + bottom) / 2;
+	const top = Math.max(minTop, Math.min(centre - size.height / 2, bottom - size.height));
+	return { left: (frame.width - size.width) / 2, top };
 }
 
 /** Scale (at most 1) that makes a panel of the natural size fit the available space. */
@@ -191,4 +201,13 @@ export function legendItems(teams: LineupShowTeam[]): ('captain' | 'libero')[] {
 	if (teams.some((team) => team.starters.some((slot) => slot.captain))) items.push('captain');
 	if (teams.some((team) => team.liberos.length > 0)) items.push('libero');
 	return items;
+}
+
+/**
+ * Cells of the one team panel, three per row, 1-based. With positions the team is seen from its
+ * own baseline: front row IV III II at the net, back row V VI I. Without positions the entry order.
+ */
+export function singleTeamCells(team: LineupShowTeam): GridCell[] {
+	if (team.hasPositions) return courtCells('bottom').map(({ index, column, row }) => ({ index, column: column + 1, row: row + 1 }));
+	return team.starters.map((_, index) => ({ index, column: (index % 3) + 1, row: Math.floor(index / 3) + 1 }));
 }

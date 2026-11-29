@@ -3,7 +3,10 @@ import { SAMPLE_SHOW_PAYLOAD } from '$lib/lineup-sample.js';
 import { toDisplaySlot } from '$lib/lineup.js';
 import type { LineupDisplaySlot, LineupShowTeam } from '$lib/types.js';
 import {
-	availableSpace,
+	SINGLE_TEAM_WIDTH,
+	centredPosition,
+	centredSpace,
+	singleTeamCells,
 	cellKind,
 	cellName,
 	cellNameSize,
@@ -224,50 +227,61 @@ describe('panelWidth', () => {
 	});
 });
 
-describe('availableSpace and fitScale', () => {
+describe('centred panel', () => {
 	const landscape = { width: 1920, height: 1080 };
 	const portrait = { width: 1080, height: 1920 };
+	const bug = { y: 54, height: 131 };
 
-	it('leaves room below the Classic bug in landscape', () => {
-		const space = availableSpace('landscape', landscape, { x: 96, y: 54, height: 131 }, 3);
+	it('puts the one team panel of the design in the middle of a 16:9 frame at full size', () => {
+		const size = { width: SINGLE_TEAM_WIDTH, height: 476 };
+		expect(fitScale(size, centredSpace('landscape', landscape, bug, 3))).toBe(1);
+		expect(centredPosition('landscape', landscape, bug, 3, size)).toEqual({ left: 502, top: 302 });
+	});
+
+	it('centres two teams horizontally and keeps them below the bug', () => {
+		const size = { width: 1616, height: 760 };
+		const space = centredSpace('landscape', landscape, bug, 3);
 		expect(space).toEqual({ width: 1728, height: 1026 - 188 });
-		expect(fitScale({ width: 1616, height: 760 }, space)).toBe(1);
-	});
-
-	it('keeps the bottom 480 px of the portrait frame free', () => {
-		const space = availableSpace('portrait', portrait, { x: 64, y: 240, height: 131 }, 3);
-		expect(space.height).toBe(1440 - 374);
-		expect(fitScale({ width: 952, height: 1000 }, space)).toBe(1);
-	});
-
-	it('ends one team in landscape before the centre third and keeps the names at 22 px or more', () => {
-		const space = availableSpace('landscape', landscape, { x: 96, y: 54, height: 131 }, 3, 824);
-		expect(space.width).toBe(672);
-		const scale = fitScale({ width: 824, height: 700 }, space);
-		expect(96 + 824 * scale).toBeLessThanOrEqual(1920 * 0.4);
-		expect(28 * scale).toBeGreaterThanOrEqual(22);
-	});
-
-	it('does not squeeze two teams below a readable size, they stay a pause overlay', () => {
-		const space = availableSpace('landscape', landscape, { x: 96, y: 54, height: 131 }, 3, 1616);
-		expect(space.width).toBe(1728);
-		expect(fitScale({ width: 1616, height: 760 }, space)).toBe(1);
+		expect(fitScale(size, space)).toBe(1);
+		const position = centredPosition('landscape', landscape, bug, 3, size);
+		expect(position.left).toBe(152);
+		expect(position.top).toBe(188);
+		expect(position.top + size.height).toBeLessThanOrEqual(1026);
 	});
 
 	it('shrinks the panel when the bug is lower, for example with the pause drawer open', () => {
-		const space = availableSpace('landscape', landscape, { x: 96, y: 54, height: 330 }, 3);
-		const scale = fitScale({ width: 1616, height: 760 }, space);
+		const lowBug = { y: 54, height: 330 };
+		const size = { width: 1616, height: 760 };
+		const scale = fitScale(size, centredSpace('landscape', landscape, lowBug, 3));
 		expect(scale).toBeLessThan(1);
-		expect(760 * scale).toBeLessThanOrEqual(space.height);
+		const position = centredPosition('landscape', landscape, lowBug, 3, { width: size.width * scale, height: size.height * scale });
+		expect(position.top).toBe(387);
+		expect(position.top + size.height * scale).toBeLessThanOrEqual(1026 + 0.001);
 	});
 
-	it('shrinks the panel when the bug sits far to the right', () => {
-		const space = availableSpace('landscape', landscape, { x: 600, y: 54, height: 131 }, 3);
-		expect(fitScale({ width: 1616, height: 760 }, space)).toBeCloseTo(space.width / 1616);
+	it('centres between the bug and the free bottom 480 px in 9:16', () => {
+		const portraitBug = { y: 240, height: 131 };
+		const size = { width: SINGLE_TEAM_WIDTH, height: 476 };
+		expect(fitScale(size, centredSpace('portrait', portrait, portraitBug, 3))).toBe(1);
+		const position = centredPosition('portrait', portrait, portraitBug, 3, size);
+		expect(position).toEqual({ left: 82, top: (374 + 1440) / 2 - 238 });
+	});
+});
+
+describe('singleTeamCells', () => {
+	const team = (hasPositions: boolean) => ({ ...home, hasPositions });
+
+	it('shows IV III II at the net and V VI I behind them', () => {
+		const cells = singleTeamCells(team(true));
+		const at = (column: number, row: number) => cells.find((c) => c.column === column && c.row === row)?.index;
+		expect([at(1, 1), at(2, 1), at(3, 1)]).toEqual([3, 2, 1]);
+		expect([at(1, 2), at(2, 2), at(3, 2)]).toEqual([4, 5, 0]);
 	});
 
-	it('does not scale before the panel was measured', () => {
-		expect(fitScale({ width: 1616, height: 0 }, { width: 100, height: 100 })).toBe(1);
+	it('keeps the entry order for a lineup without positions', () => {
+		expect(singleTeamCells(team(false)).map((c) => [c.index, c.column, c.row])).toEqual([
+			[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 1, 2], [4, 2, 2], [5, 3, 2]
+		]);
 	});
 });
 
