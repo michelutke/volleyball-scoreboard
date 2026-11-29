@@ -157,13 +157,10 @@ export function panelWidth(mode: PanelMode, orientation: Orientation, teamCount:
 	return (teamCount > 1 ? 2 : 1) * HALF_WIDTH_LANDSCAPE + NET_WIDTH_LANDSCAPE;
 }
 
-/**
- * Room for the centred panel: inside the safe area (5 percent landscape, bottom 480 px portrait)
- * and below the bug, so the score stays readable while a lineup is shown.
- */
-export function centredSpace(orientation: Orientation, frame: Space, bug: { y: number; height: number }, gap: number): Space {
-	const side = orientation === 'landscape' ? frame.width * SAFE_LANDSCAPE.x : MIN_SIDE_MARGIN;
-	return { width: frame.width - 2 * side, height: safeBottom(orientation, frame) - (bug.y + bug.height + gap) };
+const SAFE_PORTRAIT_TOP = 240;
+
+function safeTop(orientation: Orientation, frame: Space): number {
+	return orientation === 'landscape' ? frame.height * SAFE_LANDSCAPE.y : SAFE_PORTRAIT_TOP;
 }
 
 function safeBottom(orientation: Orientation, frame: Space): number {
@@ -171,21 +168,18 @@ function safeBottom(orientation: Orientation, frame: Space): number {
 }
 
 /**
- * Top left corner of the scaled panel. Horizontally centred. Vertically in the middle of the frame
- * (landscape) or of the free region (portrait), but never over the bug and never below the safe area.
+ * Room for the centred panel: the safe area (5 percent landscape; top 240 px and bottom 480 px
+ * portrait). The scoreboard is dimmed by the veil while a lineup is shown, so the panel may cover it.
  */
-export function centredPosition(
-	orientation: Orientation,
-	frame: Space,
-	bug: { y: number; height: number },
-	gap: number,
-	size: Space
-): { left: number; top: number } {
-	const minTop = bug.y + bug.height + gap;
-	const bottom = safeBottom(orientation, frame);
-	const centre = orientation === 'landscape' ? frame.height / 2 : (minTop + bottom) / 2;
-	const top = Math.max(minTop, Math.min(centre - size.height / 2, bottom - size.height));
-	return { left: (frame.width - size.width) / 2, top };
+export function centredSpace(orientation: Orientation, frame: Space): Space {
+	const side = orientation === 'landscape' ? frame.width * SAFE_LANDSCAPE.x : MIN_SIDE_MARGIN;
+	return { width: frame.width - 2 * side, height: safeBottom(orientation, frame) - safeTop(orientation, frame) };
+}
+
+/** Top left corner of the scaled panel: the middle of the safe area, horizontally and vertically. */
+export function centredPosition(orientation: Orientation, frame: Space, size: Space): { left: number; top: number } {
+	const centre = (safeTop(orientation, frame) + safeBottom(orientation, frame)) / 2;
+	return { left: (frame.width - size.width) / 2, top: centre - size.height / 2 };
 }
 
 /** Scale (at most 1) that makes a panel of the natural size fit the available space. */
