@@ -7,6 +7,7 @@ import { eq, desc, asc, and } from 'drizzle-orm';
 import { ensureOverlaySlug } from '$lib/server/overlay-slug';
 import { getOrgMatch } from '$lib/server/match-service';
 import { loadMatchOverlayDesign } from '$lib/server/overlay-data.js';
+import { toPreMatchInfo } from '$lib/lineup.js';
 import type { PageServerLoad } from './$types.js';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -39,7 +40,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		where: eq(scores.matchId, matchId),
 		orderBy: desc(scores.createdAt)
 	});
-	if (!score) error(404, 'Score not found');
+	const currentSet = score?.currentSet ?? 1;
 
 	const [
 		homeTimeouts,
@@ -52,10 +53,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		overlayDesign
 	] = await Promise.all([
 		db.query.timeouts.findMany({
-			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'home'), eq(timeouts.set, score.currentSet))
+			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'home'), eq(timeouts.set, currentSet))
 		}),
 		db.query.timeouts.findMany({
-			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'guest'), eq(timeouts.set, score.currentSet))
+			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'guest'), eq(timeouts.set, currentSet))
 		}),
 		db.query.settings.findFirst({
 			where: and(eq(settings.orgId, orgId), eq(settings.key, 'permalinkOverlayMatchId'))
@@ -84,7 +85,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const orgDefaultLayout = orgSettingsRows.find((r) => r.key === 'defaultScoreboardLayout')?.value ?? null;
 
 	return {
-		activeMatch: toMatchState(match, score),
+		activeMatch: score ? toMatchState(match, score) : null,
+		preMatch: score ? null : toPreMatchInfo(match),
 		timeouts: { home: homeTimeouts.length, guest: guestTimeouts.length },
 		scoreHistory,
 		timeoutHistory,

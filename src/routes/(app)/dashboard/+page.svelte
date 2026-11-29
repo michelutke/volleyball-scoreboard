@@ -184,6 +184,9 @@
 														>
 															{activating === match.id ? '...' : 'Scoring starten'}
 														</KButton>
+														<KButton href="/matches/{match.id}/control" variant="secondary" size="sm">
+															Aufstellung
+														</KButton>
 													{:else if match.status === 'live'}
 														<KButton href="/matches/{match.id}/control" variant="primary" size="sm">
 															Control

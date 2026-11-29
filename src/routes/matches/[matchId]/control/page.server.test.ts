@@ -80,6 +80,20 @@ describe('control page load', () => {
 		expect(getOrgMatchMock).toHaveBeenCalledWith('org-1', 7);
 	});
 
+	it('returns the pre-match info instead of a 404 when the match has no score row yet', async () => {
+		const match = baseMatch({ homeTeamName: 'VBC Thun', guestTeamName: 'Volley Bern', homeJerseyColor: '#1e40af', guestJerseyColor: '#dc2626', status: 'upcoming' });
+		getOrgMatchMock.mockResolvedValue(match);
+		matchesFindFirstMock.mockResolvedValue(match);
+		scoresFindFirstMock.mockResolvedValue(undefined);
+
+		const result = (await load(event('7'))) as Record<string, any>;
+
+		expect(result.activeMatch).toBeNull();
+		expect(result.preMatch).toMatchObject({ matchId: 7, homeTeamName: 'VBC Thun', status: 'upcoming', currentSet: 1 });
+		expect(result.timeouts).toEqual({ home: 0, guest: 0 });
+		expect(result.scoreHistory).toEqual([]);
+	});
+
 	it('resolves the org default layout and options for a match without override, same as the overlay', async () => {
 		const match = baseMatch();
 		getOrgMatchMock.mockResolvedValue(match);

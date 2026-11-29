@@ -1,7 +1,8 @@
 import { db } from '$lib/server/db/index.js';
 import { designTemplates, matches, scores, settings, timeouts } from '$lib/server/db/schema.js';
 import { toMatchState } from '$lib/server/match-state.js';
-import type { MatchState } from '$lib/types.js';
+import { getActiveShowPayload } from '$lib/server/lineup.js';
+import type { LineupShowPayload, MatchState } from '$lib/types.js';
 import { eq, desc, and } from 'drizzle-orm';
 
 export interface MatchOverlayDesign {
@@ -14,6 +15,7 @@ export interface MatchOverlayDesign {
 export interface MatchOverlayData extends MatchOverlayDesign {
 	match: MatchState | null;
 	timeouts: { home: number; guest: number };
+	lineupShow: LineupShowPayload | null;
 }
 
 export async function loadMatchOverlayDesign(match: typeof matches.$inferSelect): Promise<MatchOverlayDesign> {
@@ -56,7 +58,8 @@ export async function loadMatchOverlayData(matchId: number): Promise<MatchOverla
 			customCode: null,
 			templateId: null,
 			scoreboardLayout: null,
-			scoreboardOptions: null
+			scoreboardOptions: null,
+			lineupShow: null
 		};
 	}
 
@@ -72,23 +75,26 @@ export async function loadMatchOverlayData(matchId: number): Promise<MatchOverla
 			customCode: null,
 			templateId: null,
 			scoreboardLayout: null,
-			scoreboardOptions: null
+			scoreboardOptions: null,
+			lineupShow: await getActiveShowPayload(match)
 		};
 	}
 
-	const [homeTimeouts, guestTimeouts, design] = await Promise.all([
+	const [homeTimeouts, guestTimeouts, design, lineupShow] = await Promise.all([
 		db.query.timeouts.findMany({
 			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'home'), eq(timeouts.set, score.currentSet))
 		}),
 		db.query.timeouts.findMany({
 			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'guest'), eq(timeouts.set, score.currentSet))
 		}),
-		loadMatchOverlayDesign(match)
+		loadMatchOverlayDesign(match),
+		getActiveShowPayload(match)
 	]);
 
 	return {
 		match: toMatchState(match, score),
 		timeouts: { home: homeTimeouts.length, guest: guestTimeouts.length },
+		lineupShow,
 		...design
 	};
 }
