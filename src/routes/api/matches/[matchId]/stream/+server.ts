@@ -4,6 +4,7 @@ import { db } from '$lib/server/db/index.js';
 import { matches, scores } from '$lib/server/db/schema.js';
 import { toMatchState } from '$lib/server/match-state.js';
 import { matchSSEEmitter } from '$lib/server/sse.js';
+import { getActiveShowPayload } from '$lib/server/lineup.js';
 import { acquireConnection, releaseConnection } from '$lib/server/connection-cap.js';
 import { env } from '$env/dynamic/private';
 import type { RequestHandler } from './$types.js';
@@ -30,6 +31,8 @@ export const GET: RequestHandler = async ({ params, getClientAddress }) => {
 		orderBy: desc(scores.createdAt)
 	});
 
+	const lineupShow = await getActiveShowPayload(match);
+
 	const clientAddress = capEnabled() ? getClientAddress() : null;
 	if (clientAddress && !acquireConnection(clientAddress, MAX_CONNECTIONS_PER_IP)) {
 		error(429, 'Too many connections');
@@ -51,6 +54,9 @@ export const GET: RequestHandler = async ({ params, getClientAddress }) => {
 				const snapshot: SSEEvent = { type: 'match', data: toMatchState(match, score) };
 				controller.enqueue(encoder.encode(`data: ${JSON.stringify(snapshot)}\n\n`));
 			}
+			// Always sent, also as null: a client that missed a hide while disconnected hides again.
+			const lineupSnapshot: SSEEvent = { type: 'lineupShow', data: lineupShow };
+			controller.enqueue(encoder.encode(`data: ${JSON.stringify(lineupSnapshot)}\n\n`));
 			keepalive = setInterval(() => {
 				try {
 					controller.enqueue(ping);

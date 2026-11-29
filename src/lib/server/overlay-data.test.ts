@@ -5,6 +5,7 @@ const scoresFindFirstMock = vi.hoisted(() => vi.fn());
 const timeoutsFindManyMock = vi.hoisted(() => vi.fn());
 const designTemplatesFindFirstMock = vi.hoisted(() => vi.fn());
 const settingsFindManyMock = vi.hoisted(() => vi.fn());
+const lineupsFindManyMock = vi.hoisted(() => vi.fn());
 const toMatchStateMock = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/db/index.js', () => ({
@@ -14,7 +15,8 @@ vi.mock('$lib/server/db/index.js', () => ({
 			scores: { findFirst: scoresFindFirstMock },
 			timeouts: { findMany: timeoutsFindManyMock },
 			designTemplates: { findFirst: designTemplatesFindFirstMock },
-			settings: { findMany: settingsFindManyMock }
+			settings: { findMany: settingsFindManyMock },
+			lineups: { findMany: lineupsFindManyMock }
 		}
 	}
 }));
@@ -32,6 +34,7 @@ describe('loadMatchOverlayData', () => {
 		timeoutsFindManyMock.mockReset();
 		designTemplatesFindFirstMock.mockReset();
 		settingsFindManyMock.mockReset();
+		lineupsFindManyMock.mockReset();
 		toMatchStateMock.mockReset();
 	});
 
@@ -46,7 +49,8 @@ describe('loadMatchOverlayData', () => {
 			customCode: null,
 			templateId: null,
 			scoreboardLayout: null,
-			scoreboardOptions: null
+			scoreboardOptions: null,
+			lineupShow: null
 		});
 		expect(scoresFindFirstMock).not.toHaveBeenCalled();
 	});
@@ -63,7 +67,8 @@ describe('loadMatchOverlayData', () => {
 			customCode: null,
 			templateId: null,
 			scoreboardLayout: null,
-			scoreboardOptions: null
+			scoreboardOptions: null,
+			lineupShow: null
 		});
 		expect(timeoutsFindManyMock).not.toHaveBeenCalled();
 	});
@@ -74,7 +79,8 @@ describe('loadMatchOverlayData', () => {
 			orgId: 'org-1',
 			designTemplateId: 5,
 			scoreboardLayout: null,
-			scoreboardOptions: null
+			scoreboardOptions: null,
+			lineupShow: null
 		});
 		scoresFindFirstMock.mockResolvedValue({ currentSet: 2 });
 		timeoutsFindManyMock.mockResolvedValueOnce([{ id: 1 }]).mockResolvedValueOnce([]);
@@ -93,7 +99,8 @@ describe('loadMatchOverlayData', () => {
 			customCode: '<div>custom</div>',
 			templateId: 5,
 			scoreboardLayout: 'classic',
-			scoreboardOptions: { foo: 'bar' }
+			scoreboardOptions: { foo: 'bar' },
+			lineupShow: null
 		});
 	});
 
@@ -120,5 +127,47 @@ describe('loadMatchOverlayData', () => {
 		toMatchStateMock.mockReturnValue({ matchId: 1 });
 
 		expect((await loadMatchOverlayData(1)).customCode).toBe('<pub/>');
+	});
+
+	it('returns the shown lineup even before the first score row', async () => {
+		const until = new Date(Date.now() + 15_000).toISOString();
+		matchesFindFirstMock.mockResolvedValue({
+			id: 1,
+			orgId: 'org-1',
+			homeTeamName: 'VBC Thun',
+			guestTeamName: 'Volley Bern',
+			homeJerseyColor: '#1e40af',
+			guestJerseyColor: '#dc2626',
+			lineupShow: { setNumber: 1, sides: ['home'], until }
+		});
+		scoresFindFirstMock.mockResolvedValue(undefined);
+		lineupsFindManyMock.mockResolvedValue([
+			{
+				setNumber: 1,
+				team: 'home',
+				status: 'confirmed',
+				hasPositions: false,
+				updatedAt: new Date(),
+				starters: Array.from({ length: 6 }, (_, i) => ({ number: i + 1, name: null })),
+				liberos: []
+			}
+		]);
+
+		const result = await loadMatchOverlayData(1);
+
+		expect(result.match).toBeNull();
+		expect(result.lineupShow).toMatchObject({ setNumber: 1, until, teams: [{ team: 'home', teamName: 'VBC Thun' }] });
+	});
+
+	it('returns no lineup show when the stored show is over', async () => {
+		matchesFindFirstMock.mockResolvedValue({
+			id: 1,
+			orgId: 'org-1',
+			lineupShow: { setNumber: 1, sides: ['home'], until: new Date(Date.now() - 1000).toISOString() }
+		});
+		scoresFindFirstMock.mockResolvedValue(undefined);
+
+		expect((await loadMatchOverlayData(1)).lineupShow).toBeNull();
+		expect(lineupsFindManyMock).not.toHaveBeenCalled();
 	});
 });

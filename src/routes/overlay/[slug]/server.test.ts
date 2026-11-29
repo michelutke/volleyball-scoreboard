@@ -14,7 +14,7 @@ const { load } = await import('./+page.server');
 type LoadEvent = Parameters<typeof load>[0];
 
 function run(slug = 'vbc') {
-	return load({ params: { slug } } as unknown as LoadEvent) as Promise<{ match: unknown; matchId: number | null }>;
+	return load({ params: { slug } } as unknown as LoadEvent) as Promise<{ match: unknown; matchId: number | null; lineupShow: unknown }>;
 }
 
 describe('overlay slug load', () => {
@@ -26,7 +26,9 @@ describe('overlay slug load', () => {
 
 	it('returns empty data for an unknown slug', async () => {
 		settingsFindFirst.mockResolvedValueOnce(undefined);
-		expect((await run()).matchId).toBeNull();
+		const result = await run();
+		expect(result.matchId).toBeNull();
+		expect(result.lineupShow).toBeNull();
 	});
 
 	it('returns empty data when the permalink match belongs to another org', async () => {

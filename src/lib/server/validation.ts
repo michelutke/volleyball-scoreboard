@@ -120,3 +120,37 @@ export const userInviteSchema = z.object({
 export const userPatchSchema = z.object({
 	isAdmin: z.boolean()
 });
+
+const lineupSlotSchema = z.object({
+	number: z.number().int().min(0).max(99).nullable(),
+	name: z.string().trim().max(60).nullable().transform((v) => (v === '' ? null : v)),
+	captain: z.boolean().optional()
+});
+
+export const lineupInputSchema = z.object({
+	hasPositions: z.boolean(),
+	starters: z.array(lineupSlotSchema).length(6),
+	liberos: z.array(lineupSlotSchema).max(2)
+});
+
+export const lineupParamsSchema = z.object({
+	setNumber: z.coerce.number().int().min(1).max(5),
+	team: teamEnum
+});
+
+export const lineupCarrySchema = z.object({
+	toSet: z.number().int().min(2).max(5),
+	fromSet: z.number().int().min(1).max(4).optional(), // default toSet - 1
+	team: z.enum(['home', 'guest', 'both']),
+	rotate: z.number().int().min(0).max(5).default(0),
+	overwrite: z.boolean().default(false)
+});
+
+export const lineupShowSchema = z.object({
+	setNumber: z.number().int().min(1).max(5),
+	sides: z.array(teamEnum).min(1).max(2).refine((s) => new Set(s).size === s.length),
+	durationSec: z.number().int().min(5).max(120).default(20)
+});
+
+export type LineupCarryParsed = z.output<typeof lineupCarrySchema>;
+export type LineupShowParsed = z.output<typeof lineupShowSchema>;

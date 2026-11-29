@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPublicPath } from './public-paths';
+import { isDevGalleryPath, isPublicPath } from './public-paths';
 
 describe('isPublicPath', () => {
 	it('matches the root only exactly', () => {
@@ -23,5 +23,18 @@ describe('isPublicPath', () => {
 		expect(isPublicPath('/signin-admin')).toBe(false);
 		expect(isPublicPath('/api/healthz')).toBe(false);
 		expect(isPublicPath('/api/billing/webhook-evil')).toBe(false);
+	});
+});
+
+describe('isDevGalleryPath', () => {
+	it('is public in dev only', () => {
+		expect(isDevGalleryPath('/dev/lineup', true)).toBe(true);
+		expect(isDevGalleryPath('/dev/lineup', false)).toBe(false);
+	});
+
+	it('matches the gallery path exactly', () => {
+		expect(isDevGalleryPath('/dev/lineup/x', true)).toBe(false);
+		expect(isDevGalleryPath('/dev', true)).toBe(false);
+		expect(isDevGalleryPath('/dev/lineups', true)).toBe(false);
 	});
 });

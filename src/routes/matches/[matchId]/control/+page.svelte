@@ -9,10 +9,17 @@
 	import ScoreboardPreview from '$lib/components/ScoreboardPreview.svelte';
 	import Logo from '$lib/components/brand/Logo.svelte';
 	import Trophy from 'lucide-svelte/icons/trophy';
+	import { KButton } from '$lib/components/k/index.js';
+	import LineupCard from '$lib/components/lineup/LineupCard.svelte';
+	import { createHttpLineupApi } from '$lib/lineup-client.js';
+	import { toLineupMatchInfo } from '$lib/lineup.js';
 
 	let { data } = $props();
 
 	const matchId = $derived(parseInt(page.params.matchId ?? '0'));
+	const lineupApi = $derived(createHttpLineupApi(`/api/matches/${matchId}/lineup`));
+	let starting = $state(false);
+	let startError = $state<string | null>(null);
 	let match = $state<MatchState | null>(null);
 	let matchTimeouts = $state({ home: 0, guest: 0 });
 	// Kept locally after score actions so a point redraws only what changed, see applyScoreAction.
@@ -70,6 +77,21 @@
 			else settingsDialogEl.close();
 		}
 	});
+
+	async function startScoring() {
+		starting = true;
+		startError = null;
+		try {
+			const res = await fetch(`/api/matches/${matchId}/activate`, { method: 'POST' });
+			if (res.ok) await invalidateAll();
+			else startError = 'Scoring konnte nicht gestartet werden, bitte nochmals versuchen';
+		} catch (error) {
+			if (!(error instanceof TypeError)) throw error;
+			startError = 'Keine Verbindung, Scoring nicht gestartet';
+		} finally {
+			starting = false;
+		}
+	}
 
 	async function api(body: Record<string, unknown>) {
 		if (loading) return;
@@ -428,9 +450,31 @@
 	</div>
 
 	{#if !match}
-		<div class="start-screen">
-			<p class="text-gray-400">Match nicht gefunden</p>
-		</div>
+		{#if data.preMatch}
+			<div class="grid-layout">
+				<div class="card col-span-full">
+					<div class="card-header">
+						<h2>Scoring</h2>
+					</div>
+					<div class="card-body">
+						<p class="text-gray-400">Das Spiel hat noch nicht begonnen.</p>
+						<KButton variant="primary" onclick={startScoring} disabled={starting}>Scoring starten</KButton>
+						{#if startError}
+							<p class="start-error">{startError}</p>
+						{/if}
+					</div>
+				</div>
+				<!-- A lineup error must never take the scoring controls down with it. -->
+				<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+					<LineupCard match={data.preMatch} api={lineupApi} />
+					{#snippet failed()}{/snippet}
+				</svelte:boundary>
+			</div>
+		{:else}
+			<div class="start-screen">
+				<p class="text-gray-400">Match nicht gefunden</p>
+			</div>
+		{/if}
 	{:else}
 		<div class="grid-layout">
 			<!-- Scoring Card (merged: preview + scoring) -->
@@ -554,6 +598,12 @@
 					<button onclick={undo} class="btn-action">Rückgängig</button>
 				</div>
 			</div>
+
+			<!-- A lineup error must never take the scoring controls down with it. -->
+			<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+				<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+				{#snippet failed()}{/snippet}
+			</svelte:boundary>
 
 			<!-- Spielverlauf Card -->
 			{#if setTimelines.length > 0}
@@ -881,6 +931,8 @@
 
 	.nav-link:hover { color: var(--k-text); }
 	.nav-link-right { margin-left: auto; }
+
+	.start-error { margin: 0; font-size: 13px; color: var(--color-error); }
 
 	.start-screen {
 		display: flex;

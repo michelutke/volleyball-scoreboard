@@ -4,6 +4,9 @@
 	import Logo from '$lib/components/brand/Logo.svelte';
 	import Pattern from '$lib/components/brand/Pattern.svelte';
 	import ScoreboardPreview from '$lib/components/ScoreboardPreview.svelte';
+	import LineupCard from '$lib/components/lineup/LineupCard.svelte';
+	import { createHttpLineupApi } from '$lib/lineup-client.js';
+	import { toLineupMatchInfo } from '$lib/lineup.js';
 	import { applyScoreAction, type ScoreHistoryRow } from '$lib/score-history.js';
 	import type { MatchState, Team, SetTimeline, TimelineEvent } from '$lib/types.js';
 
@@ -11,6 +14,7 @@
 
 	const controlToken = $derived(data.controlToken);
 	const shareUrl = $derived(`${page.url.host}/c/${data.controlToken}`);
+	const lineupApi = $derived(createHttpLineupApi(`/api/c/${controlToken}/lineup`));
 	let match = $state<MatchState | null>(null);
 	let matchTimeouts = $state({ home: 0, guest: 0 });
 	// Kept locally after score actions so a point redraws only what changed, see applyScoreAction.
@@ -237,9 +241,21 @@
 	</header>
 
 	{#if !match}
-		<div class="start-screen">
-			<p class="text-mute">Match nicht gefunden</p>
-		</div>
+		{#if data.preMatch}
+			<main class="tool">
+				<p class="k-mono kicker">{data.preMatch.homeTeamName} VS {data.preMatch.guestTeamName}, KEIN KONTO NÖTIG</p>
+				<p class="text-mute">Das Spiel hat noch nicht begonnen.</p>
+				<!-- A lineup error must never take the scoring controls down with it. -->
+				<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+					<LineupCard match={data.preMatch} api={lineupApi} />
+					{#snippet failed()}{/snippet}
+				</svelte:boundary>
+			</main>
+		{:else}
+			<div class="start-screen">
+				<p class="text-mute">Match nicht gefunden</p>
+			</div>
+		{/if}
 	{:else}
 		<main class="tool">
 			<p class="k-mono kicker">{match.homeTeamName} VS {match.guestTeamName}, KEIN KONTO NÖTIG</p>
@@ -298,6 +314,12 @@
 					</p>
 				</div>
 			{/if}
+
+			<!-- A lineup error must never take the scoring controls down with it. -->
+			<svelte:boundary onerror={(error) => console.error('[lineup] card failed to render:', error)}>
+				<LineupCard match={toLineupMatchInfo(match)} api={lineupApi} />
+				{#snippet failed()}{/snippet}
+			</svelte:boundary>
 
 			{#if setTimelines.some((t) => t.events.length > 0)}
 				<section class="history">

@@ -50,19 +50,33 @@ describe('/c/[controlToken] load', () => {
 		expect(updateSetMock).toHaveBeenCalledWith({ controlToken: null });
 	});
 
-	it('returns 409 with a not-started message when the match has no score row yet', async () => {
-		matchesFindFirstMock.mockResolvedValue({ id: 7, status: 'upcoming', finishedAt: null, controlToken: 'tok-1' });
+	it('returns the pre-match info instead of an error when the match has no score row yet', async () => {
+		matchesFindFirstMock.mockResolvedValue({
+			id: 7,
+			orgId: 'org-1',
+			status: 'upcoming',
+			finishedAt: null,
+			controlToken: 'tok-1',
+			homeTeamName: 'VBC Thun',
+			guestTeamName: 'Volley Bern',
+			homeJerseyColor: '#1e40af',
+			guestJerseyColor: '#dc2626'
+		});
 		scoresFindFirstMock.mockResolvedValue(undefined);
-		await expect(load(event())).rejects.toMatchObject({
-			status: 409,
-			body: { message: 'Spiel hat noch nicht begonnen' }
+		expect(await load(event())).toMatchObject({
+			controlToken: 'tok-1',
+			activeMatch: null,
+			preMatch: { matchId: 7, homeTeamName: 'VBC Thun', status: 'upcoming', currentSet: 1, inSetBreak: false },
+			timeouts: { home: 0, guest: 0 },
+			scoreHistory: [],
+			timeoutHistory: []
 		});
 	});
 
 	it('still loads a finished match within the grace period so the guest can undo', async () => {
 		matchesFindFirstMock.mockResolvedValue({ id: 7, status: 'finished', finishedAt: minutesAgo(1), controlToken: 'tok-1' });
 		scoresFindFirstMock.mockResolvedValue({ id: 2, matchId: 7, homePoints: 0, guestPoints: 0, homeSets: 3, guestSets: 0, currentSet: 3, setScores: [], serviceTeam: 'home' });
-		expect(await load(event())).toMatchObject({ controlToken: 'tok-1', activeMatch: { status: 'finished' } });
+		expect(await load(event())).toMatchObject({ controlToken: 'tok-1', activeMatch: { status: 'finished' }, preMatch: null });
 		expect(updateSetMock).not.toHaveBeenCalled();
 	});
 

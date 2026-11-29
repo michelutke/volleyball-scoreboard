@@ -3,6 +3,8 @@ import { db } from '$lib/server/db/index.js';
 import { settings } from '$lib/server/db/schema.js';
 import { decrypt } from '$lib/server/crypto.js';
 import { and, eq } from 'drizzle-orm';
+import { toRosterPlayers } from '$lib/lineup.js';
+import type { RosterPlayer } from '$lib/types.js';
 
 const BASE_URL = 'https://api.volleyball.ch';
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
@@ -110,4 +112,10 @@ export async function getGames(orgId: string, dateStart: Date, dateEnd: Date): P
 		`/indoor/games?includeCup=1&dateStart=${day(dateStart)}&dateEnd=${day(dateEnd)}`,
 		orgId
 	);
+}
+
+/** Roster of a Swiss Volley team. Every field of the response may be null or missing. */
+export async function getTeamRoster(orgId: string, swissVolleyTeamId: string): Promise<RosterPlayer[]> {
+	const raw = await apiFetch<unknown>(`/indoor/teams/${encodeURIComponent(swissVolleyTeamId)}`, orgId);
+	return toRosterPlayers(raw);
 }

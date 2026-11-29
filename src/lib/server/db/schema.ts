@@ -1,4 +1,5 @@
-import { pgTable, primaryKey, serial, text, integer, boolean, timestamp, jsonb, customType } from 'drizzle-orm/pg-core';
+import { pgTable, primaryKey, serial, text, integer, boolean, timestamp, jsonb, customType, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { LineupSlot, LineupShowStored } from '../../types.js';
 
 const bytea = customType<{ data: Uint8Array<ArrayBuffer>; driverData: Buffer }>({
 	dataType: () => 'bytea',
@@ -53,6 +54,7 @@ export const matches = pgTable('matches', {
 	finishedAt: timestamp('finished_at'),
 	scoreboardLayout: text('scoreboard_layout'),
 	scoreboardOptions: jsonb('scoreboard_options'),
+	lineupShow: jsonb('lineup_show').$type<LineupShowStored>(),
 	createdAt: timestamp('created_at').notNull().defaultNow(),
 	updatedAt: timestamp('updated_at').notNull().defaultNow()
 });
@@ -112,3 +114,17 @@ export const orgImages = pgTable('org_images', {
 	data: bytea('data').notNull(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [primaryKey({ columns: [t.orgId, t.kind] })]);
+
+export const lineups = pgTable('lineups', {
+	id: serial('id').primaryKey(),
+	matchId: integer('match_id')
+		.notNull()
+		.references(() => matches.id, { onDelete: 'cascade' }),
+	setNumber: integer('set_number').notNull(),
+	team: text('team', { enum: ['home', 'guest'] }).notNull(),
+	hasPositions: boolean('has_positions').notNull().default(false),
+	starters: jsonb('starters').$type<LineupSlot[]>().notNull().default([]),
+	liberos: jsonb('liberos').$type<LineupSlot[]>().notNull().default([]),
+	status: text('status', { enum: ['carried', 'confirmed'] }).notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [uniqueIndex('lineups_match_set_team_idx').on(t.matchId, t.setNumber, t.team)]);

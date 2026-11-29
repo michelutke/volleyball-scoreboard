@@ -11,7 +11,8 @@ const EMPTY = {
 	customCode: null,
 	templateId: null,
 	scoreboardLayout: null,
-	scoreboardOptions: null
+	scoreboardOptions: null,
+	lineupShow: null
 };
 
 export const load: PageServerLoad = async ({ params }) => {

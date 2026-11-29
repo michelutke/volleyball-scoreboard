@@ -5,6 +5,7 @@ import { toMatchState } from '$lib/server/match-state.js';
 import { eq, desc, asc, and } from 'drizzle-orm';
 import { getGuestMatch } from '$lib/server/match-service';
 import { loadMatchOverlayDesign } from '$lib/server/overlay-data.js';
+import { toPreMatchInfo } from '$lib/lineup.js';
 import type { PageServerLoad } from './$types.js';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -18,14 +19,14 @@ export const load: PageServerLoad = async ({ params }) => {
 		where: eq(scores.matchId, match.id),
 		orderBy: desc(scores.createdAt)
 	});
-	if (!score) error(409, 'Spiel hat noch nicht begonnen');
+	const currentSet = score?.currentSet ?? 1;
 
 	const [homeTimeouts, guestTimeouts, scoreHistory, timeoutHistory, overlayDesign] = await Promise.all([
 		db.query.timeouts.findMany({
-			where: and(eq(timeouts.matchId, match.id), eq(timeouts.team, 'home'), eq(timeouts.set, score.currentSet))
+			where: and(eq(timeouts.matchId, match.id), eq(timeouts.team, 'home'), eq(timeouts.set, currentSet))
 		}),
 		db.query.timeouts.findMany({
-			where: and(eq(timeouts.matchId, match.id), eq(timeouts.team, 'guest'), eq(timeouts.set, score.currentSet))
+			where: and(eq(timeouts.matchId, match.id), eq(timeouts.team, 'guest'), eq(timeouts.set, currentSet))
 		}),
 		db.query.scores.findMany({
 			where: eq(scores.matchId, match.id),
@@ -40,7 +41,8 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	return {
 		controlToken,
-		activeMatch: toMatchState(match, score),
+		activeMatch: score ? toMatchState(match, score) : null,
+		preMatch: score ? null : toPreMatchInfo(match),
 		timeouts: { home: homeTimeouts.length, guest: guestTimeouts.length },
 		scoreHistory,
 		timeoutHistory,

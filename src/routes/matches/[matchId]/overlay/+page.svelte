@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { MatchState, SSEEvent, Team } from '$lib/types.js';
 	import OverlayRenderer from '$lib/components/OverlayRenderer.svelte';
 	import { openMatchStream } from '$lib/match-stream.js';
+	import LineupOverlayHost from '$lib/components/lineup/LineupOverlayHost.svelte';
+	import { LineupOverlayController } from '$lib/components/lineup/overlay-controller.svelte.js';
 
 	let { data } = $props();
 
@@ -27,6 +29,8 @@
 		].join('; ');
 	})());
 
+	const lineupOverlay = new LineupOverlayController(untrack(() => data.lineupShow ?? null));
+	let overlayEl = $state<HTMLElement | null>(null);
 	let match = $state<MatchState | null>(null);
 	let homeTimeoutsUsed = $state(0);
 	let guestTimeoutsUsed = $state(0);
@@ -34,6 +38,8 @@
 
 	$effect(() => {
 		if (data.match) match = data.match;
+		const lineupShow = data.lineupShow ?? null;
+		untrack(() => lineupOverlay.set(lineupShow));
 		homeTimeoutsUsed = data.timeouts?.home ?? 0;
 		guestTimeoutsUsed = data.timeouts?.guest ?? 0;
 		if (data.match) prevSet = data.match.currentSet;
@@ -55,6 +61,8 @@
 		const closeStream = openMatchStream(matchId, { onEvent: handleEvent });
 
 		function handleEvent(parsed: SSEEvent) {
+			lineupOverlay.apply(parsed);
+
 			if (parsed.type === 'design') {
 				invalidateAll();
 			}
@@ -89,6 +97,7 @@
 
 		return () => {
 			closeStream();
+			lineupOverlay.dispose();
 			if (timeoutTimer) clearTimeout(timeoutTimer);
 		};
 	});
@@ -106,7 +115,7 @@
 </svelte:head>
 
 {#if match}
-	<div class="overlay" style={overlayStyle}>
+	<div class="overlay" style={overlayStyle} bind:this={overlayEl}>
 		<OverlayRenderer
 			{match}
 			{homeTimeoutsUsed}
@@ -119,6 +128,17 @@
 		/>
 	</div>
 {/if}
+
+<!-- A lineup error must never take the scoreboard down with it. -->
+<svelte:boundary onerror={(error) => console.error('[lineup] overlay host failed to render:', error)}>
+	<LineupOverlayHost
+		controller={lineupOverlay}
+		bugEl={overlayEl}
+		layoutId={data.scoreboardLayout}
+		customCode={!!(data.customCode && data.templateId)}
+	/>
+	{#snippet failed()}{/snippet}
+</svelte:boundary>
 
 <style>
 	.overlay {
