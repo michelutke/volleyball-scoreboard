@@ -25,8 +25,6 @@
 
 	let { show, layoutId, frame, bug }: LineupOverlayProps = $props();
 
-	const GAP = 3;
-
 	const orientation = $derived(frame.orientation);
 	const mode = $derived(chooseMode(show.teams));
 	const teams = $derived(orderTeams(show.teams, orientation));
@@ -34,9 +32,9 @@
 	const width = $derived(single ? SINGLE_TEAM_WIDTH : panelWidth(mode, orientation, teams.length, frame.width, bug.x));
 	const legend = $derived(legendItems(teams));
 	let naturalHeight = $state(0);
-	const scale = $derived(fitScale({ width, height: naturalHeight }, centredSpace(orientation, frame, bug, GAP)));
+	const scale = $derived(fitScale({ width, height: naturalHeight }, centredSpace(orientation, frame)));
 	const position = $derived(
-		centredPosition(orientation, frame, bug, GAP, { width: width * scale, height: naturalHeight * scale })
+		centredPosition(orientation, frame, { width: width * scale, height: naturalHeight * scale })
 	);
 
 	function stripe(team: LineupShowTeam): string {

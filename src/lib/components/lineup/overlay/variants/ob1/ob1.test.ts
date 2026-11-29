@@ -230,41 +230,33 @@ describe('panelWidth', () => {
 describe('centred panel', () => {
 	const landscape = { width: 1920, height: 1080 };
 	const portrait = { width: 1080, height: 1920 };
-	const bug = { y: 54, height: 131 };
 
 	it('puts the one team panel of the design in the middle of a 16:9 frame at full size', () => {
 		const size = { width: SINGLE_TEAM_WIDTH, height: 476 };
-		expect(fitScale(size, centredSpace('landscape', landscape, bug, 3))).toBe(1);
-		expect(centredPosition('landscape', landscape, bug, 3, size)).toEqual({ left: 502, top: 302 });
+		expect(fitScale(size, centredSpace('landscape', landscape))).toBe(1);
+		expect(centredPosition('landscape', landscape, size)).toEqual({ left: 502, top: 302 });
 	});
 
-	it('centres two teams horizontally and keeps them below the bug', () => {
+	it('puts two teams in the middle too, over the dimmed scoreboard', () => {
 		const size = { width: 1616, height: 760 };
-		const space = centredSpace('landscape', landscape, bug, 3);
-		expect(space).toEqual({ width: 1728, height: 1026 - 188 });
-		expect(fitScale(size, space)).toBe(1);
-		const position = centredPosition('landscape', landscape, bug, 3, size);
-		expect(position.left).toBe(152);
-		expect(position.top).toBe(188);
-		expect(position.top + size.height).toBeLessThanOrEqual(1026);
+		expect(centredSpace('landscape', landscape)).toEqual({ width: 1728, height: 972 });
+		expect(fitScale(size, centredSpace('landscape', landscape))).toBe(1);
+		expect(centredPosition('landscape', landscape, size)).toEqual({ left: 152, top: 160 });
 	});
 
-	it('shrinks the panel when the bug is lower, for example with the pause drawer open', () => {
-		const lowBug = { y: 54, height: 330 };
-		const size = { width: 1616, height: 760 };
-		const scale = fitScale(size, centredSpace('landscape', landscape, lowBug, 3));
-		expect(scale).toBeLessThan(1);
-		const position = centredPosition('landscape', landscape, lowBug, 3, { width: size.width * scale, height: size.height * scale });
-		expect(position.top).toBe(387);
-		expect(position.top + size.height * scale).toBeLessThanOrEqual(1026 + 0.001);
+	it('shrinks a panel that is higher than the safe area and keeps it centred', () => {
+		const size = { width: 1616, height: 1215 };
+		const scale = fitScale(size, centredSpace('landscape', landscape));
+		expect(scale).toBeCloseTo(0.8);
+		const position = centredPosition('landscape', landscape, { width: size.width * scale, height: size.height * scale });
+		expect(position.top).toBeCloseTo(54);
+		expect(position.left).toBeCloseTo((1920 - 1616 * 0.8) / 2);
 	});
 
-	it('centres between the bug and the free bottom 480 px in 9:16', () => {
-		const portraitBug = { y: 240, height: 131 };
+	it('centres between the top 240 px and the bottom 480 px in 9:16', () => {
 		const size = { width: SINGLE_TEAM_WIDTH, height: 476 };
-		expect(fitScale(size, centredSpace('portrait', portrait, portraitBug, 3))).toBe(1);
-		const position = centredPosition('portrait', portrait, portraitBug, 3, size);
-		expect(position).toEqual({ left: 82, top: (374 + 1440) / 2 - 238 });
+		expect(fitScale(size, centredSpace('portrait', portrait))).toBe(1);
+		expect(centredPosition('portrait', portrait, size)).toEqual({ left: 82, top: 840 - 238 });
 	});
 });
 
