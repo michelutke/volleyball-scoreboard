@@ -66,7 +66,22 @@ export function slotFromNumber(number: number, roster: RosterPlayer[]): LineupSl
 	return { number, name: player ? rosterFullName(player) : null };
 }
 
-function slotAt(draft: CourtDraft, target: Target): LineupSlot {
+/**
+ * Slot after a number was typed into a cell. A number the roster knows picks that player. Any
+ * other number is given to the player who already stands in the cell (name and captain mark
+ * stay), because the roster often comes without shirt numbers.
+ */
+export function slotWithNumber(current: LineupSlot, number: number, roster: RosterPlayer[]): LineupSlot {
+	if (roster.some((p) => p.number === number) || current.name === null) return slotFromNumber(number, roster);
+	return { ...current, number };
+}
+
+/** True for a cell that holds a player by name who still has no number. */
+export function needsNumber(slot: LineupSlot | null): boolean {
+	return slot !== null && slot.name !== null && slot.number === null;
+}
+
+export function slotAt(draft: CourtDraft, target: Target): LineupSlot {
 	return target.kind === 'starter' ? draft.starters[target.index] : draft.liberos[target.index];
 }
 
@@ -74,11 +89,14 @@ function allSlots(draft: CourtDraft): LineupSlot[] {
 	return [...draft.starters, ...draft.liberos];
 }
 
-/** True when this roster player already stands in a cell of the draft. */
+/**
+ * True when this roster player already stands in a cell of the draft. A player without a roster
+ * number is found by name, also after a number was typed for her.
+ */
 export function isPlaced(draft: CourtDraft, player: RosterPlayer): boolean {
 	const fullName = rosterFullName(player);
 	return allSlots(draft).some((slot) =>
-		player.number !== null ? slot.number === player.number : slot.number === null && fullName !== null && slot.name === fullName
+		player.number !== null ? slot.number === player.number : fullName !== null && slot.name === fullName
 	);
 }
 
@@ -135,10 +153,11 @@ export function toggleTarget(current: Target | null, tapped: Target): Target | n
 	return current && current.kind === tapped.kind && current.index === tapped.index ? null : tapped;
 }
 
-/** Heading of the pick sheet, for example "Position VI: wer?". */
-export function sheetTitle(target: Target): string {
+/** Heading of the pick sheet: "Position VI: wer?", or "Position VI: Nummer für Kaufmann". */
+export function sheetTitle(target: Target, numberFor: LineupSlot | null = null): string {
 	const label = target.kind === 'starter' ? `Position ${POSITION_LABELS[target.index]}` : LIBERO_LABELS[target.index];
-	return `${label}: wer?`;
+	const name = numberFor ? overlayName(numberFor.name) : null;
+	return name ? `${label}: Nummer für ${name}` : `${label}: wer?`;
 }
 
 /** What one starter cell shows. A missing number shows a question mark, an empty cell a plus. */

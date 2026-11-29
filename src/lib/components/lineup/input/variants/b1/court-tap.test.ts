@@ -11,6 +11,7 @@ import {
 	keypadOnly,
 	liberoCellView,
 	liberoNames,
+	needsNumber,
 	nextEmptyStarter,
 	placeSlot,
 	playerChipText,
@@ -18,6 +19,7 @@ import {
 	sheetTitle,
 	slotFromNumber,
 	slotFromPlayer,
+	slotWithNumber,
 	starterCellView,
 	targetAfterPick,
 	toCourtDraft,
@@ -336,5 +338,56 @@ describe('issueText', () => {
 		expect(issueText({ code: 'incomplete', index: 2 })).toBe('Position III fehlt');
 		expect(issueText({ code: 'duplicate_number', number: 9 })).toBe('Nummer 9 doppelt');
 		expect(issueText({ code: 'too_many_captains' })).toBe('Nur ein Captain erlaubt');
+	});
+});
+
+describe('roster without shirt numbers', () => {
+	// What Swiss Volley delivers: names only.
+	const NAMES_ONLY: RosterPlayer[] = ROSTER.map((p) => ({ ...p, number: null, isCaptain: false }));
+	const kaufmann = NAMES_ONLY.find((p) => p.lastName === 'Kaufmann')!;
+	const cell: Target = { kind: 'starter', index: 0 };
+
+	it('asks for a number after a player was picked by name', () => {
+		const draft = placeSlot(emptyDraft(), cell, slotFromPlayer(kaufmann));
+		expect(draft.starters[0]).toEqual({ number: null, name: 'Mia Kaufmann' });
+		expect(needsNumber(draft.starters[0])).toBe(true);
+		expect(sheetTitle(cell, draft.starters[0])).toBe('Position I: Nummer für Kaufmann');
+	});
+
+	it('gives the typed number to the picked player and keeps her name', () => {
+		const picked = slotFromPlayer(kaufmann);
+		expect(slotWithNumber(picked, 8, NAMES_ONLY)).toEqual({ number: 8, name: 'Mia Kaufmann' });
+		expect(needsNumber(slotWithNumber(picked, 8, NAMES_ONLY))).toBe(false);
+	});
+
+	it('keeps the captain mark when the number is typed or corrected', () => {
+		const captain = { number: null, name: 'Mia Kaufmann', captain: true };
+		expect(slotWithNumber(captain, 8, NAMES_ONLY)).toEqual({ number: 8, name: 'Mia Kaufmann', captain: true });
+		expect(slotWithNumber({ ...captain, number: 8 }, 18, NAMES_ONLY).number).toBe(18);
+	});
+
+	it('keeps the player hidden from the list after she got a number', () => {
+		const numbered = placeSlot(emptyDraft(), cell, slotWithNumber(slotFromPlayer(kaufmann), 8, NAMES_ONLY));
+		expect(availablePlayers(numbered, NAMES_ONLY).some((p) => p.lastName === 'Kaufmann')).toBe(false);
+		expect(availablePlayers(numbered, NAMES_ONLY)).toHaveLength(NAMES_ONLY.length - 1);
+	});
+
+	it('picks the roster player when the roster knows the typed number', () => {
+		expect(slotWithNumber({ number: null, name: 'Mia Kaufmann' }, 9, ROSTER)).toEqual(slotFromNumber(9, ROSTER));
+	});
+
+	it('stores a plain number in a cell without a name', () => {
+		expect(slotWithNumber({ number: null, name: null }, 4, NAMES_ONLY)).toEqual({ number: 4, name: null });
+		expect(needsNumber({ number: null, name: null })).toBe(false);
+		expect(needsNumber(null)).toBe(false);
+	});
+
+	it('saves six players picked by name with typed numbers as valid', () => {
+		let draft = emptyDraft();
+		NAMES_ONLY.slice(0, 6).forEach((p, index) => {
+			draft = placeSlot(draft, { kind: 'starter', index }, slotWithNumber(slotFromPlayer(p), index + 1, NAMES_ONLY));
+		});
+		expect(validateLineup(toCourtInput(draft))).toEqual([]);
+		expect(toCourtInput(draft).starters.every((slot) => slot.number !== null && slot.name !== null)).toBe(true);
 	});
 });
