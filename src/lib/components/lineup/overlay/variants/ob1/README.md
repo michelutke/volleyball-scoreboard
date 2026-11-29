@@ -1,11 +1,11 @@
-# ob1 Court both
+# ob1 Court overlay
 
-Both courts side by side under the bug.
+The lineup sits in the middle of the frame, on a light veil over the video, below the scoreboard.
 
 ## Use
 
-- One team in 16:9: fine during play. The panel is scaled so it ends at 40 percent of the frame width and the smallest name stays at 22 px or more.
-- Two teams in 16:9: use in a pause only. Two courts are 1616 px wide. Squeezed to 40 percent of the frame width the names would be about 13 px, which is not readable at stream size. So the panel keeps its readable size and covers the middle of the court.
-- 9:16: both teams stacked, as before.
+- One team: the panel of the Figma design "Lineup Feld" (916 px wide). Title row, net bar, front row IV III II, back row V VI I, libero row. The names are the full last names and may wrap.
+- Two teams: both courts side by side (16:9) or stacked (9:16), 1616 px wide in 16:9. Names in the court cells are the short overlay names, at most two lines.
+- A lineup without positions shows the players in entry order and no net bar.
 
-Names in the court cells are the short overlay names, at most two lines.
+The panel never covers the scoreboard and stays inside the safe area (5 percent in 16:9, bottom 480 px in 9:16). It is scaled down when it does not fit.

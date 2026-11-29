@@ -1,12 +1,15 @@
 <script lang="ts">
 	import type { LineupDisplaySlot, LineupShowTeam } from '$lib/types.js';
 	import type { LineupOverlayProps } from '../../../types.js';
+	import SingleTeam from './SingleTeam.svelte';
 	import {
-		availableSpace,
+		SINGLE_TEAM_WIDTH,
 		cellKind,
 		cellName,
 		cellNameSize,
 		cellNameWidth,
+		centredPosition,
+		centredSpace,
 		chooseMode,
 		courtPlacement,
 		displayName,
@@ -27,10 +30,14 @@
 	const orientation = $derived(frame.orientation);
 	const mode = $derived(chooseMode(show.teams));
 	const teams = $derived(orderTeams(show.teams, orientation));
-	const width = $derived(panelWidth(mode, orientation, teams.length, frame.width, bug.x));
+	const single = $derived(teams.length === 1 ? teams[0] : null);
+	const width = $derived(single ? SINGLE_TEAM_WIDTH : panelWidth(mode, orientation, teams.length, frame.width, bug.x));
 	const legend = $derived(legendItems(teams));
 	let naturalHeight = $state(0);
-	const scale = $derived(fitScale({ width, height: naturalHeight }, availableSpace(orientation, frame, bug, GAP, width)));
+	const scale = $derived(fitScale({ width, height: naturalHeight }, centredSpace(orientation, frame, bug, GAP)));
+	const position = $derived(
+		centredPosition(orientation, frame, bug, GAP, { width: width * scale, height: naturalHeight * scale })
+	);
 
 	function stripe(team: LineupShowTeam): string {
 		return layoutId === 'classic' ? team.jerseyColor : 'var(--paper)';
@@ -105,43 +112,51 @@
 {/snippet}
 
 {#if teams.length > 0}
+	<!-- Veil over the video so the lineup is what the eye lands on. -->
+	<div class="veil"></div>
 	<div
 		class="clip"
-		style:left="{bug.x}px"
-		style:top="{bug.y + bug.height + GAP}px"
+		style:left="{position.left}px"
+		style:top="{position.top}px"
 		style:width="{width}px"
 		style:transform="scale({scale})"
 	>
-		<div class="panel" bind:clientHeight={naturalHeight}>
-			<div class="title">
-				<span class="title-text">STARTING SIX</span>
-				<span class="title-set k-mono">SET {show.setNumber}</span>
+		{#if single}
+			<div class="panel single" bind:clientHeight={naturalHeight}>
+				<SingleTeam team={single} setNumber={show.setNumber} stripe={stripe(single)} />
 			</div>
-			{#if mode === 'court'}
-				<div class="board {orientation}">
-					{#each teams as team (team.team)}
-						{@render half(team)}
-					{/each}
-					<div class="net {orientation}"></div>
+		{:else}
+			<div class="panel" bind:clientHeight={naturalHeight}>
+				<div class="title">
+					<span class="title-text">STARTING SIX</span>
+					<span class="title-set k-mono">SET {show.setNumber}</span>
 				</div>
-			{:else}
-				<div class="lists">
-					{#each teams as team (team.team)}
-						{@render listColumn(team)}
-					{/each}
-				</div>
-			{/if}
-			{#if legend.length > 0}
-				<div class="legend">
-					{#if legend.includes('captain')}
-						<span class="legend-item"><span class="badge k-mono">C</span>CAPTAIN</span>
-					{/if}
-					{#if legend.includes('libero')}
-						<span class="legend-item"><span class="swatch"></span>LIBERO</span>
-					{/if}
-				</div>
-			{/if}
-		</div>
+				{#if mode === 'court'}
+					<div class="board {orientation}">
+						{#each teams as team (team.team)}
+							{@render half(team)}
+						{/each}
+						<div class="net {orientation}"></div>
+					</div>
+				{:else}
+					<div class="lists">
+						{#each teams as team (team.team)}
+							{@render listColumn(team)}
+						{/each}
+					</div>
+				{/if}
+				{#if legend.length > 0}
+					<div class="legend">
+						{#if legend.includes('captain')}
+							<span class="legend-item"><span class="badge k-mono">C</span>CAPTAIN</span>
+						{/if}
+						{#if legend.includes('libero')}
+							<span class="legend-item"><span class="swatch"></span>LIBERO</span>
+						{/if}
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
 {/if}
 
@@ -154,17 +169,29 @@
 		font-family: var(--font-sans);
 	}
 
+	.veil {
+		position: absolute;
+		inset: 0;
+		background: rgba(217, 217, 217, 0.5);
+		animation: ob1-in var(--dur-mid) var(--ease-snap);
+	}
+
 	.panel {
 		background: var(--ink);
 		animation: ob1-in var(--dur-mid) var(--ease-snap);
 	}
 
+	.panel.single {
+		background: none;
+	}
+
 	@keyframes ob1-in {
 		from {
-			transform: translateY(-100%);
+			opacity: 0;
 		}
+
 		to {
-			transform: none;
+			opacity: 1;
 		}
 	}
 
