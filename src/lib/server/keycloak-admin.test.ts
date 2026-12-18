@@ -24,7 +24,9 @@ const {
 	assignAdminRole,
 	listUsersWithRole,
 	inviteUserByEmail,
-	listKcOrgIdsForUser
+	listKcOrgIdsForUser,
+	createUser,
+	UserExistsError
 } = await import('./keycloak-admin');
 
 const UUID = '5f1c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -181,5 +183,60 @@ describe('listKcOrgIdsForUser fallback', () => {
 		}));
 
 		expect(await listKcOrgIdsForUser(UUID)).toEqual([OTHER]);
+	});
+});
+
+describe('createUser', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	function stubKeycloak(createStatus: number) {
+		const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith('/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }), { status: 200 });
+			if (url.endsWith('/users') && init?.method === 'POST') {
+				return new Response(null, {
+					status: createStatus,
+					headers: createStatus === 201 ? { Location: `https://kc.test/admin/realms/scoring/users/${UUID}` } : {}
+				});
+			}
+			return new Response(JSON.stringify([{ id: 'someone-else', email: 'race@example.com', enabled: true }]), { status: 200 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		return fetchMock;
+	}
+
+	it('test_createUser_created_returnsNewId', async () => {
+		stubKeycloak(201);
+		expect(await createUser('new@example.com')).toBe(UUID);
+	});
+
+	it('test_createUser_keycloak409_throwsUserExistsError', async () => {
+		stubKeycloak(409);
+		await expect(createUser('race@example.com')).rejects.toBeInstanceOf(UserExistsError);
+	});
+
+	it('test_createUser_keycloak409_neverReturnsTheExistingUser', async () => {
+		const fetchMock = stubKeycloak(409);
+		await createUser('race@example.com').catch(() => undefined);
+		const calls = fetchMock.mock.calls as unknown as [string, RequestInit?][];
+		expect(calls.some(([url]) => url.includes('/users?email='))).toBe(false);
+	});
+});
+
+describe('inviteUserByEmail race', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('test_inviteUserByEmail_createConflict_returnsNullAndAddsNobody', async () => {
+		const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith('/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }), { status: 200 });
+			if (url.includes('/users?email=')) return new Response('[]', { status: 200 });
+			if (url.endsWith('/users') && init?.method === 'POST') return new Response(null, { status: 409 });
+			return new Response(null, { status: 204 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		expect(await inviteUserByEmail('race@example.com', DEFAULT_KC_ORG)).toBeNull();
+
+		const calls = fetchMock.mock.calls as unknown as [string, RequestInit?][];
+		expect(calls.some(([url]) => url.includes('/members'))).toBe(false);
 	});
 });

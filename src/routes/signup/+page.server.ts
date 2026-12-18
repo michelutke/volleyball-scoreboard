@@ -14,7 +14,8 @@ import {
 	addToOrg,
 	assignAdminRole,
 	setUserPassword,
-	deleteUser
+	deleteUser,
+	UserExistsError
 } from '$lib/server/keycloak-admin';
 import { getStripe } from '$lib/server/stripe';
 import { db } from '$lib/server/db';
@@ -106,6 +107,11 @@ export const actions: Actions = {
 
 			return { success: true };
 		} catch (err) {
+			// A concurrent signup took the email or username after the pre-checks above.
+			// Nothing was created by this request, so there is nothing to roll back.
+			if (err instanceof UserExistsError) {
+				return fail(409, { error: 'E-Mail oder Benutzername bereits vergeben' });
+			}
 			console.error('[signup] provisioning failed, rolling back', err);
 			// LIFO rollback: Stripe → KC org + DB settings → KC user
 			if (stripeCustomerId) {

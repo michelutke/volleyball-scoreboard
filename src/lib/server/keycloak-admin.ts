@@ -104,6 +104,18 @@ export async function getUserByUsername(username: string): Promise<KcUser | null
 	return users[0] ?? null;
 }
 
+/** Keycloak refused to create the user because the email or username is already taken. */
+export class UserExistsError extends Error {
+	constructor() {
+		super('User with this email or username already exists');
+		this.name = 'UserExistsError';
+	}
+}
+
+/**
+ * Creates a Keycloak user and returns the new id. Throws `UserExistsError` when the email or
+ * username is taken: callers must never treat someone else's account as the one they created.
+ */
 export async function createUser(
 	email: string,
 	opts?: { firstName?: string; lastName?: string; username?: string }
@@ -120,11 +132,7 @@ export async function createUser(
 		})
 	});
 
-	if (res.status === 409) {
-		const existing = await getUserByEmail(email);
-		if (existing) return existing.id;
-		throw new Error('User with this email already exists');
-	}
+	if (res.status === 409) throw new UserExistsError();
 	if (!res.ok) {
 		throw new Error(`createUser ${res.status}: ${await kcErrorBody(res)}`);
 	}
@@ -568,7 +576,15 @@ export async function inviteUserByEmail(email: string, kcOrgId: string): Promise
 		const orgIds = await listKcOrgIdsForUser(existing.id);
 		if (orgIds === null || orgIds.length > 0) return null;
 	}
-	const userId = existing?.id ?? (await createUser(email));
+	let userId = existing?.id;
+	if (!userId) {
+		try {
+			userId = await createUser(email);
+		} catch (err) {
+			if (err instanceof UserExistsError) return null;
+			throw err;
+		}
+	}
 	await addToOrg(userId, kcOrgId);
 	try {
 		await sendSetPasswordEmail(userId);
