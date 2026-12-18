@@ -24,6 +24,7 @@ vi.mock('$lib/server/keycloak-admin', () => ({
 	syncClientRedirectUri: vi.fn()
 }));
 vi.mock('$lib/server/lineup-schema.js', () => ({ ensureLineupSchema: vi.fn() }));
+vi.mock('$lib/server/overlay-token-schema.js', () => ({ ensureOverlayTokenSchema: vi.fn() }));
 vi.mock('$lib/server/billing', () => ({ getBillingStatus: vi.fn() }));
 vi.mock('$lib/server/rate-limit.js', () => ({ isRateLimited: () => false }));
 vi.mock('$lib/server/auth-session', () => ({ clearAuthCookies: vi.fn(), sessionRejection: () => null }));

@@ -44,6 +44,6 @@ describe('overlay slug load', () => {
 		matchesFindFirst.mockResolvedValue({ id: 7, orgId: 'org-a' });
 		const result = await run();
 		expect(result.matchId).toBe(7);
-		expect(loadMatchOverlayDataMock).toHaveBeenCalledWith(7);
+		expect(loadMatchOverlayDataMock).toHaveBeenCalledWith(7, true);
 	});
 });

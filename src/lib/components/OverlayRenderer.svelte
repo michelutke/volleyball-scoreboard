@@ -7,8 +7,10 @@
 		homeTimeoutsUsed: number;
 		guestTimeoutsUsed: number;
 		timeoutTeam: Team | null;
-		customCode: string | null;
+		hasCustomCode: boolean;
 		templateId: number | null;
+		/** Needed for a private template when the viewer has no session (OBS, app, guest link). */
+		overlayToken?: string | null;
 		layoutId?: string | null;
 		options?: Record<string, string | number | boolean>;
 	}
@@ -18,8 +20,9 @@
 		homeTimeoutsUsed,
 		guestTimeoutsUsed,
 		timeoutTeam,
-		customCode,
+		hasCustomCode,
 		templateId,
+		overlayToken = null,
 		layoutId = null,
 		options = {}
 	}: Props = $props();
@@ -68,14 +71,14 @@
 	}
 
 	$effect(() => {
-		if (customCode) postToIframe(match);
+		if (hasCustomCode) postToIframe(match);
 	});
 </script>
 
-{#if customCode && templateId}
+{#if hasCustomCode && templateId}
 	<iframe
 		bind:this={iframeEl}
-		src="/api/overlay-sandbox/{templateId}?match={match.matchId}"
+		src="/api/overlay-sandbox/{templateId}{overlayToken ? `?t=${overlayToken}` : ''}"
 		sandbox="allow-scripts"
 		title="Custom overlay"
 		onload={() => postToIframe(match)}

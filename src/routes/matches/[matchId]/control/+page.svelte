@@ -13,6 +13,7 @@
 	import LineupCard from '$lib/components/lineup/LineupCard.svelte';
 	import { createHttpLineupApi } from '$lib/lineup-client.js';
 	import { toLineupMatchInfo } from '$lib/lineup.js';
+	import { matchOverlayPath } from '$lib/overlay-url.js';
 
 	let { data } = $props();
 
@@ -208,7 +209,7 @@
 	}
 
 	function copyOverlayLink() {
-		navigator.clipboard.writeText(`${window.location.origin}/matches/${matchId}/overlay`);
+		navigator.clipboard.writeText(`${window.location.origin}${matchOverlayPath(matchId, data.overlayDesign.overlayToken)}`);
 	}
 
 	function lightenHex(hex: string, amount = 16): string {
@@ -355,10 +356,10 @@
 
 	let templateEdited = $derived(settingsOpen && selectedTemplateId !== (match?.designTemplateId ?? null));
 	let previewTemplateId = $derived(templateEdited ? selectedTemplateId : data.overlayDesign.templateId);
-	let previewCustomCode = $derived(
+	let previewHasCustomCode = $derived(
 		templateEdited
-			? (designTemplates.find((t) => t.id === selectedTemplateId)?.customCode ?? null)
-			: data.overlayDesign.customCode
+			? !!designTemplates.find((t) => t.id === selectedTemplateId)?.customCode
+			: data.overlayDesign.hasCustomCode
 	);
 
 	let setTimelines = $derived.by((): SetTimeline[] => {
@@ -499,8 +500,9 @@
 						homeTimeoutsUsed={matchTimeouts.home}
 						guestTimeoutsUsed={matchTimeouts.guest}
 						timeoutTeam={activeTimeout?.team ?? null}
-						customCode={previewCustomCode}
+						hasCustomCode={previewHasCustomCode}
 						templateId={previewTemplateId}
+						overlayToken={data.overlayDesign.overlayToken}
 						layoutId={data.overlayDesign.scoreboardLayout}
 						options={data.overlayDesign.scoreboardOptions}
 					/>

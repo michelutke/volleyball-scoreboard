@@ -17,6 +17,7 @@ export interface MobileMatchItem {
 	venue: string | null;
 	league: string | null;
 	status: MatchStatus;
+	overlayToken: string;
 }
 
 export interface StartedMatch {
@@ -24,7 +25,9 @@ export interface StartedMatch {
 	state: MatchState;
 }
 
-export type TokenResult = { ok: true; token: string } | { ok: false; reason: 'not_found' | 'finished' };
+export type TokenResult =
+	| { ok: true; token: string; overlayToken: string }
+	| { ok: false; reason: 'not_found' | 'finished' };
 
 export const MOBILE_MATCH_LIMIT = 50;
 export const UPCOMING_LOOKBACK_MS = 12 * 60 * 60 * 1000;
@@ -54,7 +57,8 @@ export function toMobileMatchItem(match: MatchRow): MobileMatchItem {
 		scheduledAt: match.scheduledAt?.toISOString() ?? null,
 		venue: match.venue,
 		league: match.league,
-		status: match.status
+		status: match.status,
+		overlayToken: match.overlayToken
 	};
 }
 
@@ -129,13 +133,13 @@ export async function ensureControlToken(orgId: string, matchId: number): Promis
 					ne(matches.status, 'finished')
 				)
 			)
-			.returning({ controlToken: matches.controlToken });
-		if (created?.controlToken) return { ok: true, token: created.controlToken };
+			.returning({ controlToken: matches.controlToken, overlayToken: matches.overlayToken });
+		if (created?.controlToken) return { ok: true, token: created.controlToken, overlayToken: created.overlayToken };
 
 		const match = await getOrgMatch(orgId, matchId);
 		if (!match) return { ok: false, reason: 'not_found' };
 		if (match.status === 'finished') return { ok: false, reason: 'finished' };
-		if (match.controlToken) return { ok: true, token: match.controlToken };
+		if (match.controlToken) return { ok: true, token: match.controlToken, overlayToken: match.overlayToken };
 	}
 	throw new Error(`ensureControlToken: control token of match ${matchId} kept changing`);
 }
@@ -146,8 +150,8 @@ export async function renewControlToken(orgId: string, matchId: number): Promise
 		.update(matches)
 		.set({ controlToken: crypto.randomUUID(), updatedAt: new Date() })
 		.where(and(eq(matches.orgId, orgId), eq(matches.id, matchId), ne(matches.status, 'finished')))
-		.returning({ controlToken: matches.controlToken });
-	if (renewed?.controlToken) return { ok: true, token: renewed.controlToken };
+		.returning({ controlToken: matches.controlToken, overlayToken: matches.overlayToken });
+	if (renewed?.controlToken) return { ok: true, token: renewed.controlToken, overlayToken: renewed.overlayToken };
 
 	const match = await getOrgMatch(orgId, matchId);
 	return { ok: false, reason: match?.status === 'finished' ? 'finished' : 'not_found' };

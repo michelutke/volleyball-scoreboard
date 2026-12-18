@@ -1,24 +1,26 @@
 import { db } from '$lib/server/db/index.js';
 import { designTemplates, matches } from '$lib/server/db/schema.js';
 import { buildSandboxHtml, sandboxResponse } from '$lib/server/overlay-sandbox.js';
+import { isUuid } from '$lib/server/validation.js';
 import { eq } from 'drizzle-orm';
 import type { RequestEvent, RequestHandler } from './$types.js';
 
 type Template = typeof designTemplates.$inferSelect;
 
 /**
- * Public templates are open. Private ones are visible to their own org, and to anyone loading
- * the public overlay of a match that uses the template (OBS and the app have no session).
- * This route is a public path, so hooks do not resolve the session; do it here.
+ * Public templates are open. Private ones are visible to their own org, and to the overlay of a
+ * match that uses the template when the caller holds that match's unguessable overlay token
+ * (OBS and the app have no session). This route is a public path, so hooks do not resolve the
+ * session; do it here.
  */
 async function canView(template: Template, { url, locals }: RequestEvent): Promise<boolean> {
 	if (template.isPublic) return true;
 	const session = locals.session ?? (await locals.auth());
 	if (!session?.error && session?.user?.orgId && session.user.orgId === template.orgId) return true;
 
-	const matchId = parseInt(url.searchParams.get('match') ?? '');
-	if (isNaN(matchId)) return false;
-	const match = await db.query.matches.findFirst({ where: eq(matches.id, matchId) });
+	const token = url.searchParams.get('t');
+	if (!token || !isUuid(token)) return false;
+	const match = await db.query.matches.findFirst({ where: eq(matches.overlayToken, token) });
 	return match?.designTemplateId === template.id && match.orgId === template.orgId;
 }
 

@@ -3,6 +3,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { PageData } from './$types.js';
 	import type { MatchListItem } from '$lib/types.js';
+	import { matchOverlayPath } from '$lib/overlay-url.js';
 	import { KSection, KButton, KEmpty, KCard } from '$lib/components/k';
 
 	let { data }: { data: PageData } = $props();
@@ -75,8 +76,8 @@
 		}
 	}
 
-	function copyOverlayLink(matchId: number) {
-		navigator.clipboard.writeText(`${window.location.origin}/matches/${matchId}/overlay`);
+	function copyOverlayLink(match: { id: number; overlayToken: string }) {
+		navigator.clipboard.writeText(`${window.location.origin}${matchOverlayPath(match.id, match.overlayToken)}`);
 	}
 
 	onMount(async () => {
@@ -192,7 +193,7 @@
 															Control
 														</KButton>
 													{/if}
-													<KButton variant="secondary" size="sm" onclick={() => copyOverlayLink(match.id)}>
+													<KButton variant="secondary" size="sm" onclick={() => copyOverlayLink(match)}>
 														Overlay-Link
 													</KButton>
 												</div>

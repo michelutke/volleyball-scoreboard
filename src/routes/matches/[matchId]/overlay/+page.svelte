@@ -121,8 +121,9 @@
 			{homeTimeoutsUsed}
 			{guestTimeoutsUsed}
 			{timeoutTeam}
-			customCode={data.customCode}
+			hasCustomCode={data.hasCustomCode}
 			templateId={data.templateId}
+			overlayToken={data.overlayToken}
 			layoutId={data.scoreboardLayout}
 			options={(data.scoreboardOptions ?? {}) as Record<string, string | number | boolean>}
 		/>
@@ -135,7 +136,7 @@
 		controller={lineupOverlay}
 		bugEl={overlayEl}
 		layoutId={data.scoreboardLayout}
-		customCode={!!(data.customCode && data.templateId)}
+		customCode={!!(data.hasCustomCode && data.templateId)}
 	/>
 	{#snippet failed()}{/snippet}
 </svelte:boundary>

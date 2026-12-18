@@ -7,14 +7,24 @@
 		homeTimeoutsUsed: number;
 		guestTimeoutsUsed: number;
 		timeoutTeam: Team | null;
-		customCode: string | null;
+		hasCustomCode: boolean;
 		templateId: number | null;
+		overlayToken?: string | null;
 		layoutId: string | null;
 		options: Record<string, unknown> | null;
 	}
 
-	let { match, homeTimeoutsUsed, guestTimeoutsUsed, timeoutTeam, customCode, templateId, layoutId, options }: Props =
-		$props();
+	let {
+		match,
+		homeTimeoutsUsed,
+		guestTimeoutsUsed,
+		timeoutTeam,
+		hasCustomCode,
+		templateId,
+		overlayToken = null,
+		layoutId,
+		options
+	}: Props = $props();
 
 	// Natural size of the rendered scoreboard (CSS px); scale it to the card width.
 	const NATURAL_WIDTH = 820;
@@ -30,8 +40,9 @@
 			{homeTimeoutsUsed}
 			{guestTimeoutsUsed}
 			{timeoutTeam}
-			{customCode}
+			{hasCustomCode}
 			{templateId}
+			{overlayToken}
 			{layoutId}
 			options={(options ?? {}) as Record<string, string | number | boolean>}
 		/>

@@ -1,4 +1,5 @@
 import { pgTable, primaryKey, serial, text, integer, boolean, timestamp, jsonb, customType, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import type { LineupSlot, LineupShowStored } from '../../types.js';
 
 const bytea = customType<{ data: Uint8Array<ArrayBuffer>; driverData: Buffer }>({
@@ -51,13 +52,15 @@ export const matches = pgTable('matches', {
 	venue: text('venue'),
 	league: text('league'),
 	controlToken: text('control_token'),
+	/** Unguessable part of the public overlay URL; without it a private custom design is not served. */
+	overlayToken: text('overlay_token').notNull().default(sql`gen_random_uuid()::text`),
 	finishedAt: timestamp('finished_at'),
 	scoreboardLayout: text('scoreboard_layout'),
 	scoreboardOptions: jsonb('scoreboard_options'),
 	lineupShow: jsonb('lineup_show').$type<LineupShowStored>(),
 	createdAt: timestamp('created_at').notNull().defaultNow(),
 	updatedAt: timestamp('updated_at').notNull().defaultNow()
-});
+}, (t) => [uniqueIndex('matches_overlay_token_idx').on(t.overlayToken)]);
 
 export const designTemplates = pgTable('design_templates', {
 	id: serial('id').primaryKey(),

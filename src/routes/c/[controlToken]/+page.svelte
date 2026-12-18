@@ -265,8 +265,9 @@
 				homeTimeoutsUsed={matchTimeouts.home}
 				guestTimeoutsUsed={matchTimeouts.guest}
 				timeoutTeam={activeTimeout?.team ?? null}
-				customCode={data.overlayDesign.customCode}
+				hasCustomCode={data.overlayDesign.hasCustomCode}
 				templateId={data.overlayDesign.templateId}
+				overlayToken={data.overlayDesign.overlayToken}
 				layoutId={data.overlayDesign.scoreboardLayout}
 				options={data.overlayDesign.scoreboardOptions}
 			/>

@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ params }) => {
 			where: eq(timeouts.matchId, match.id),
 			orderBy: asc(timeouts.createdAt)
 		}),
-		loadMatchOverlayDesign(match)
+		loadMatchOverlayDesign(match, true)
 	]);
 
 	return {
