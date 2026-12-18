@@ -74,7 +74,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			orderBy: designTemplates.createdAt
 		}),
 		ensureOverlaySlug(orgId),
-		loadMatchOverlayDesign(match)
+		loadMatchOverlayDesign(match, true)
 	]);
 
 	const permalinkOverlayMatchId = permalinkRow?.value ? parseInt(permalinkRow.value) : null;

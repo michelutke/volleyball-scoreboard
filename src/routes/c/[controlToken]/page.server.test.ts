@@ -88,7 +88,7 @@ describe('/c/[controlToken] load', () => {
 			{ key: 'defaultScoreboardOptions', value: '{"showLogos":true}' }
 		]);
 		expect(await load(event())).toMatchObject({
-			overlayDesign: { customCode: null, templateId: null, scoreboardLayout: 'drawer', scoreboardOptions: { showLogos: true } }
+			overlayDesign: { hasCustomCode: false, templateId: null, scoreboardLayout: 'drawer', scoreboardOptions: { showLogos: true } }
 		});
 	});
 
@@ -98,7 +98,7 @@ describe('/c/[controlToken] load', () => {
 		settingsFindManyMock.mockResolvedValue([{ key: 'defaultScoreboardLayout', value: 'drawer' }]);
 		designTemplatesFindFirstMock.mockResolvedValue({ id: 3, orgId: 'org-1', isPublic: false, customCode: '.x{}' });
 		expect(await load(event())).toMatchObject({
-			overlayDesign: { customCode: '.x{}', templateId: 3, scoreboardLayout: 'colon', scoreboardOptions: { showLogos: false } }
+			overlayDesign: { hasCustomCode: true, templateId: 3, scoreboardLayout: 'colon', scoreboardOptions: { showLogos: false } }
 		});
 	});
 });

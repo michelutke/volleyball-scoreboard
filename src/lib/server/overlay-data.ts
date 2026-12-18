@@ -4,10 +4,17 @@ import { toMatchState } from '$lib/server/match-state.js';
 import { getActiveShowPayload } from '$lib/server/lineup.js';
 import type { LineupShowPayload, MatchState } from '$lib/types.js';
 import { eq, desc, and } from 'drizzle-orm';
+import { timingSafeEqual } from 'node:crypto';
 
+/**
+ * Never carries the custom code itself: only /api/overlay-sandbox serves it. Page data of the
+ * public overlay pages is readable by anyone who can guess the URL.
+ */
 export interface MatchOverlayDesign {
-	customCode: string | null;
+	hasCustomCode: boolean;
 	templateId: number | null;
+	/** Lets the sandbox serve a private template outside a session; null without match access. */
+	overlayToken: string | null;
 	scoreboardLayout: string | null;
 	scoreboardOptions: Record<string, unknown> | null;
 }
@@ -18,7 +25,23 @@ export interface MatchOverlayData extends MatchOverlayDesign {
 	lineupShow: LineupShowPayload | null;
 }
 
-export async function loadMatchOverlayDesign(match: typeof matches.$inferSelect): Promise<MatchOverlayDesign> {
+/** Constant-time check of the `?t=` overlay token against the match's token. */
+export function overlayTokenMatches(given: string | null, expected: string): boolean {
+	if (!given) return false;
+	const a = Buffer.from(given);
+	const b = Buffer.from(expected);
+	return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * `hasMatchAccess`: the caller proved it may see this match's overlay (org session, control
+ * token, overlay token or the org's own permalink). Without it a private custom design is hidden
+ * and the built-in scoreboard is shown instead.
+ */
+export async function loadMatchOverlayDesign(
+	match: typeof matches.$inferSelect,
+	hasMatchAccess: boolean
+): Promise<MatchOverlayDesign> {
 	const [template, orgSettings] = await Promise.all([
 		match.designTemplateId
 			? db.query.designTemplates.findFirst({ where: eq(designTemplates.id, match.designTemplateId) })
@@ -38,16 +61,19 @@ export async function loadMatchOverlayDesign(match: typeof matches.$inferSelect)
 		}
 	}
 
+	// Custom code only from the match's own org or a public template (never another org's private one)
+	const showCustomCode = templateUsable && !!template.customCode && (template.isPublic || hasMatchAccess);
+
 	return {
-		// Custom code only from the match's own org or a public template (never another org's private one)
-		customCode: templateUsable ? (template.customCode ?? null) : null,
+		hasCustomCode: showCustomCode,
 		templateId: templateUsable ? template.id : null,
+		overlayToken: hasMatchAccess ? match.overlayToken : null,
 		scoreboardLayout: match.scoreboardLayout ?? orgLayout,
 		scoreboardOptions: (match.scoreboardOptions as Record<string, unknown> | null) ?? orgOptions
 	};
 }
 
-export async function loadMatchOverlayData(matchId: number): Promise<MatchOverlayData> {
+export async function loadMatchOverlayData(matchId: number, hasMatchAccess: boolean): Promise<MatchOverlayData> {
 	const match = await db.query.matches.findFirst({
 		where: eq(matches.id, matchId)
 	});
@@ -55,8 +81,9 @@ export async function loadMatchOverlayData(matchId: number): Promise<MatchOverla
 		return {
 			match: null,
 			timeouts: { home: 0, guest: 0 },
-			customCode: null,
+			hasCustomCode: false,
 			templateId: null,
+			overlayToken: null,
 			scoreboardLayout: null,
 			scoreboardOptions: null,
 			lineupShow: null
@@ -72,8 +99,9 @@ export async function loadMatchOverlayData(matchId: number): Promise<MatchOverla
 		return {
 			match: null,
 			timeouts: { home: 0, guest: 0 },
-			customCode: null,
+			hasCustomCode: false,
 			templateId: null,
+			overlayToken: null,
 			scoreboardLayout: null,
 			scoreboardOptions: null,
 			lineupShow: await getActiveShowPayload(match)
@@ -87,7 +115,7 @@ export async function loadMatchOverlayData(matchId: number): Promise<MatchOverla
 		db.query.timeouts.findMany({
 			where: and(eq(timeouts.matchId, matchId), eq(timeouts.team, 'guest'), eq(timeouts.set, score.currentSet))
 		}),
-		loadMatchOverlayDesign(match),
+		loadMatchOverlayDesign(match, hasMatchAccess),
 		getActiveShowPayload(match)
 	]);
 

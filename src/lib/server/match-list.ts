@@ -23,7 +23,8 @@ export async function toMatchListItems(matchRows: MatchRow[]): Promise<MatchList
 				league: m.league,
 				swissVolleyMatchId: m.swissVolleyMatchId,
 				homeSets: latestScore?.homeSets ?? null,
-				guestSets: latestScore?.guestSets ?? null
+				guestSets: latestScore?.guestSets ?? null,
+				overlayToken: m.overlayToken
 			};
 		})
 	);

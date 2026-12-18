@@ -8,8 +8,9 @@ const EMPTY = {
 	match: null,
 	matchId: null,
 	timeouts: { home: 0, guest: 0 },
-	customCode: null,
+	hasCustomCode: false,
 	templateId: null,
+	overlayToken: null,
 	scoreboardLayout: null,
 	scoreboardOptions: null,
 	lineupShow: null
@@ -39,5 +40,6 @@ export const load: PageServerLoad = async ({ params }) => {
 	});
 	if (!ownedMatch) return EMPTY;
 
-	return { ...(await loadMatchOverlayData(matchId)), matchId };
+	// The slug is the org's own published permalink, so it grants access to that match's overlay.
+	return { ...(await loadMatchOverlayData(matchId, true)), matchId };
 };

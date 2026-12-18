@@ -25,7 +25,7 @@ vi.mock('$lib/server/match-state.js', () => ({
 	toMatchState: toMatchStateMock
 }));
 
-const { loadMatchOverlayData } = await import('./overlay-data.js');
+const { loadMatchOverlayData, overlayTokenMatches } = await import('./overlay-data.js');
 
 describe('loadMatchOverlayData', () => {
 	beforeEach(() => {
@@ -41,13 +41,14 @@ describe('loadMatchOverlayData', () => {
 	it('returns null-safe defaults when the match does not exist', async () => {
 		matchesFindFirstMock.mockResolvedValue(undefined);
 
-		const result = await loadMatchOverlayData(999);
+		const result = await loadMatchOverlayData(999, true);
 
 		expect(result).toEqual({
 			match: null,
 			timeouts: { home: 0, guest: 0 },
-			customCode: null,
+			hasCustomCode: false,
 			templateId: null,
+			overlayToken: null,
 			scoreboardLayout: null,
 			scoreboardOptions: null,
 			lineupShow: null
@@ -59,13 +60,14 @@ describe('loadMatchOverlayData', () => {
 		matchesFindFirstMock.mockResolvedValue({ id: 1, orgId: 'org-1', designTemplateId: null });
 		scoresFindFirstMock.mockResolvedValue(undefined);
 
-		const result = await loadMatchOverlayData(1);
+		const result = await loadMatchOverlayData(1, true);
 
 		expect(result).toEqual({
 			match: null,
 			timeouts: { home: 0, guest: 0 },
-			customCode: null,
+			hasCustomCode: false,
 			templateId: null,
+			overlayToken: null,
 			scoreboardLayout: null,
 			scoreboardOptions: null,
 			lineupShow: null
@@ -78,6 +80,7 @@ describe('loadMatchOverlayData', () => {
 			id: 1,
 			orgId: 'org-1',
 			designTemplateId: 5,
+			overlayToken: 'tok-1',
 			scoreboardLayout: null,
 			scoreboardOptions: null,
 			lineupShow: null
@@ -91,13 +94,14 @@ describe('loadMatchOverlayData', () => {
 		]);
 		toMatchStateMock.mockReturnValue({ matchId: 1 });
 
-		const result = await loadMatchOverlayData(1);
+		const result = await loadMatchOverlayData(1, true);
 
 		expect(result).toEqual({
 			match: { matchId: 1 },
 			timeouts: { home: 1, guest: 0 },
-			customCode: '<div>custom</div>',
+			hasCustomCode: true,
 			templateId: 5,
+			overlayToken: 'tok-1',
 			scoreboardLayout: 'classic',
 			scoreboardOptions: { foo: 'bar' },
 			lineupShow: null
@@ -112,9 +116,9 @@ describe('loadMatchOverlayData', () => {
 		settingsFindManyMock.mockResolvedValue([]);
 		toMatchStateMock.mockReturnValue({ matchId: 1 });
 
-		const result = await loadMatchOverlayData(1);
+		const result = await loadMatchOverlayData(1, true);
 
-		expect(result.customCode).toBeNull();
+		expect(result.hasCustomCode).toBe(false);
 		expect(result.templateId).toBeNull();
 	});
 
@@ -126,7 +130,7 @@ describe('loadMatchOverlayData', () => {
 		settingsFindManyMock.mockResolvedValue([]);
 		toMatchStateMock.mockReturnValue({ matchId: 1 });
 
-		expect((await loadMatchOverlayData(1)).customCode).toBe('<pub/>');
+		expect((await loadMatchOverlayData(1, false)).hasCustomCode).toBe(true);
 	});
 
 	it('returns the shown lineup even before the first score row', async () => {
@@ -153,7 +157,7 @@ describe('loadMatchOverlayData', () => {
 			}
 		]);
 
-		const result = await loadMatchOverlayData(1);
+		const result = await loadMatchOverlayData(1, false);
 
 		expect(result.match).toBeNull();
 		expect(result.lineupShow).toMatchObject({ setNumber: 1, until, teams: [{ team: 'home', teamName: 'VBC Thun' }] });
@@ -167,7 +171,50 @@ describe('loadMatchOverlayData', () => {
 		});
 		scoresFindFirstMock.mockResolvedValue(undefined);
 
-		expect((await loadMatchOverlayData(1)).lineupShow).toBeNull();
+		expect((await loadMatchOverlayData(1, false)).lineupShow).toBeNull();
 		expect(lineupsFindManyMock).not.toHaveBeenCalled();
+	});
+
+	describe('private custom design without match access', () => {
+		beforeEach(() => {
+			matchesFindFirstMock.mockResolvedValue({ id: 1, orgId: 'org-a', designTemplateId: 5, overlayToken: 'tok-1' });
+			scoresFindFirstMock.mockResolvedValue({ currentSet: 1 });
+			timeoutsFindManyMock.mockResolvedValue([]);
+			designTemplatesFindFirstMock.mockResolvedValue({ id: 5, orgId: 'org-a', isPublic: false, customCode: '<secret/>' });
+			settingsFindManyMock.mockResolvedValue([]);
+			toMatchStateMock.mockReturnValue({ matchId: 1 });
+		});
+
+		it('test_loadMatchOverlayData_noMatchAccess_hidesPrivateCustomDesign', async () => {
+			const result = await loadMatchOverlayData(1, false);
+			expect(result.hasCustomCode).toBe(false);
+			expect(result.overlayToken).toBeNull();
+			expect(result.templateId).toBe(5);
+		});
+
+		it('test_loadMatchOverlayData_anyAccess_neverReturnsTheCode', async () => {
+			for (const access of [true, false]) {
+				expect(JSON.stringify(await loadMatchOverlayData(1, access))).not.toContain('<secret/>');
+			}
+		});
+
+		it('test_loadMatchOverlayData_withMatchAccess_returnsTokenForSandbox', async () => {
+			const result = await loadMatchOverlayData(1, true);
+			expect(result.hasCustomCode).toBe(true);
+			expect(result.overlayToken).toBe('tok-1');
+		});
+	});
+});
+
+describe('overlayTokenMatches', () => {
+	it('test_overlayTokenMatches_sameToken_returnsTrue', () => {
+		expect(overlayTokenMatches('tok-1', 'tok-1')).toBe(true);
+	});
+
+	it('test_overlayTokenMatches_missingOrWrongToken_returnsFalse', () => {
+		expect(overlayTokenMatches(null, 'tok-1')).toBe(false);
+		expect(overlayTokenMatches('', 'tok-1')).toBe(false);
+		expect(overlayTokenMatches('tok-2', 'tok-1')).toBe(false);
+		expect(overlayTokenMatches('tok-10', 'tok-1')).toBe(false);
 	});
 });

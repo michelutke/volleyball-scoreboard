@@ -44,6 +44,7 @@ function baseMatch(overrides: Record<string, unknown> = {}) {
 		orgId: 'org-1',
 		teamId: null,
 		controlToken: null,
+		overlayToken: 'tok-7',
 		homeTeamLogo: null,
 		guestTeamLogo: null,
 		swissVolleyMatchId: null,
@@ -100,11 +101,12 @@ describe('control page load', () => {
 		matchesFindFirstMock.mockResolvedValue(match);
 
 		const result = (await load(event('7'))) as Record<string, any>;
-		const overlay = await loadMatchOverlayData(7);
+		const overlay = await loadMatchOverlayData(7, true);
 
 		expect(result.overlayDesign).toEqual({
-			customCode: overlay.customCode,
+			hasCustomCode: overlay.hasCustomCode,
 			templateId: overlay.templateId,
+			overlayToken: overlay.overlayToken,
 			scoreboardLayout: overlay.scoreboardLayout,
 			scoreboardOptions: overlay.scoreboardOptions
 		});
@@ -130,17 +132,19 @@ describe('control page load', () => {
 		});
 
 		const result = (await load(event('7'))) as Record<string, any>;
-		const overlay = await loadMatchOverlayData(7);
+		const overlay = await loadMatchOverlayData(7, true);
 
 		expect(result.overlayDesign).toEqual({
-			customCode: '.x{}',
+			hasCustomCode: true,
 			templateId: 3,
+			overlayToken: 'tok-7',
 			scoreboardLayout: 'colon',
 			scoreboardOptions: { showLogos: false }
 		});
 		expect(result.overlayDesign).toEqual({
-			customCode: overlay.customCode,
+			hasCustomCode: overlay.hasCustomCode,
 			templateId: overlay.templateId,
+			overlayToken: overlay.overlayToken,
 			scoreboardLayout: overlay.scoreboardLayout,
 			scoreboardOptions: overlay.scoreboardOptions
 		});
@@ -159,7 +163,7 @@ describe('control page load', () => {
 
 		const result = (await load(event('7'))) as Record<string, any>;
 
-		expect(result.overlayDesign.customCode).toBeNull();
+		expect(result.overlayDesign.hasCustomCode).toBe(false);
 		expect(result.overlayDesign.templateId).toBeNull();
 	});
 });

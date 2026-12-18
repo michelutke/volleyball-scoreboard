@@ -123,19 +123,19 @@ describe('status responses', () => {
 
 describe('share helpers', () => {
 	it('builds the guest control and match overlay urls', () => {
-		expect(shareUrls('https://scorely.ch', 7, 'tok-1')).toEqual({
+		expect(shareUrls('https://scorely.ch', 7, 'tok-1', 'ov-1')).toEqual({
 			controlUrl: 'https://scorely.ch/c/tok-1',
-			overlayUrl: 'https://scorely.ch/matches/7/overlay'
+			overlayUrl: 'https://scorely.ch/matches/7/overlay?t=ov-1'
 		});
 	});
 
 	it('maps token results to responses', async () => {
-		const ok = shareResponse({ ok: true, token: 'tok-1' }, 'https://scorely.ch', 7);
+		const ok = shareResponse({ ok: true, token: 'tok-1', overlayToken: 'ov-1' }, 'https://scorely.ch', 7);
 		expect(ok.status).toBe(200);
 		expect(ok.headers.get('cache-control')).toBe('no-store');
 		expect(await ok.json()).toEqual({
 			controlUrl: 'https://scorely.ch/c/tok-1',
-			overlayUrl: 'https://scorely.ch/matches/7/overlay'
+			overlayUrl: 'https://scorely.ch/matches/7/overlay?t=ov-1'
 		});
 		expect(shareResponse({ ok: false, reason: 'not_found' }, 'https://scorely.ch', 7).status).toBe(404);
 		expect(shareResponse({ ok: false, reason: 'finished' }, 'https://scorely.ch', 7).status).toBe(409);

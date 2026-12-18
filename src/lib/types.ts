@@ -109,6 +109,7 @@ export interface MatchListItem {
 	swissVolleyMatchId: string | null;
 	homeSets: number | null;
 	guestSets: number | null;
+	overlayToken: string;
 }
 
 export type LineupStatus = 'empty' | 'carried' | 'confirmed';

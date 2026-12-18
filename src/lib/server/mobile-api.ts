@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { verifyMobileToken, type MobileIdentity } from '$lib/server/mobile-auth';
 import type { TokenResult } from '$lib/server/match-service';
+import { matchOverlayPath } from '$lib/overlay-url';
 import { getBillingStatus } from '$lib/server/billing';
 import { env } from '$env/dynamic/private';
 
@@ -53,14 +54,14 @@ export interface ShareUrls {
 	overlayUrl: string;
 }
 
-export function shareUrls(origin: string, matchId: number, token: string): ShareUrls {
+export function shareUrls(origin: string, matchId: number, token: string, overlayToken: string): ShareUrls {
 	return {
 		controlUrl: `${origin}/c/${token}`,
-		overlayUrl: `${origin}/matches/${matchId}/overlay`
+		overlayUrl: `${origin}${matchOverlayPath(matchId, overlayToken)}`
 	};
 }
 
 export function shareResponse(result: TokenResult, origin: string, matchId: number): Response {
-	if (result.ok) return mobileJson(shareUrls(origin, matchId, result.token));
+	if (result.ok) return mobileJson(shareUrls(origin, matchId, result.token, result.overlayToken));
 	return result.reason === 'finished' ? finishedConflict() : notFound();
 }

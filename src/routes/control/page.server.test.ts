@@ -63,7 +63,7 @@ describe('/control load', () => {
 	it('resolves org defaults for the live match without override', async () => {
 		matchesFindManyMock.mockResolvedValue([match()]);
 		expect(await load(event())).toMatchObject({
-			overlayDesign: { customCode: null, templateId: null, scoreboardLayout: 'drawer', scoreboardOptions: { showLogos: true } }
+			overlayDesign: { hasCustomCode: false, templateId: null, scoreboardLayout: 'drawer', scoreboardOptions: { showLogos: true } }
 		});
 	});
 
@@ -73,7 +73,7 @@ describe('/control load', () => {
 		]);
 		designTemplatesFindFirstMock.mockResolvedValue({ id: 3, orgId: 'org-1', isPublic: false, customCode: '.x{}' });
 		expect(await load(event())).toMatchObject({
-			overlayDesign: { customCode: '.x{}', templateId: 3, scoreboardLayout: 'colon', scoreboardOptions: { showLogos: false } }
+			overlayDesign: { hasCustomCode: true, templateId: 3, scoreboardLayout: 'colon', scoreboardOptions: { showLogos: false } }
 		});
 	});
 });

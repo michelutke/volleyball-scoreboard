@@ -3,6 +3,7 @@
 	import { onMount, tick } from 'svelte';
 	import { KButton, KEmpty, KField, KInput } from '$lib/components/k';
 	import type { PageData } from './$types.js';
+	import { matchOverlayPath } from '$lib/overlay-url.js';
 
 	let { data }: { data: PageData } = $props();
 
@@ -114,8 +115,8 @@
 		}
 	}
 
-	function copyOverlayLink(matchId: number) {
-		navigator.clipboard.writeText(`${window.location.origin}/matches/${matchId}/overlay`);
+	function copyOverlayLink(match: { id: number; overlayToken: string }) {
+		navigator.clipboard.writeText(`${window.location.origin}${matchOverlayPath(match.id, match.overlayToken)}`);
 	}
 
 	async function positionIndicator() {
@@ -214,7 +215,7 @@
 										Control
 									</KButton>
 								{/if}
-								<KButton variant="secondary" size="sm" onclick={() => copyOverlayLink(match.id)}>
+								<KButton variant="secondary" size="sm" onclick={() => copyOverlayLink(match)}>
 									Overlay-Link
 								</KButton>
 								{#if match.status === 'live'}

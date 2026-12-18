@@ -63,7 +63,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			})
 		: [];
 
-	const overlayDesign = liveMatch ? await loadMatchOverlayDesign(liveMatch) : null;
+	const overlayDesign = liveMatch ? await loadMatchOverlayDesign(liveMatch, true) : null;
 
 	return {
 		matches: allMatches,
